@@ -457,8 +457,8 @@ function StepRenderer({
   onNext: () => void;
 }) {
   useEffect(() => {
-    if (step.type === 'learnWord' && step.item) playAudio(step.item.hanzi);
-    if (step.type === 'learnSentence' && step.sentence) playAudio(step.sentence.hanzi);
+    if (step.type === 'learnWord' && step.item) playAudio(step.item.hanzi, false);
+    if (step.type === 'learnSentence' && step.sentence) playAudio(step.sentence.hanzi, false);
   }, [step]);
 
   if (step.type === 'intro') {
@@ -932,7 +932,7 @@ function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: ()
   useEffect(() => {
     const lastPartnerIdx = activeIdx - 1;
     if (lastPartnerIdx >= 0 && turns[lastPartnerIdx]?.speaker === 'partner') {
-      playAudio(turns[lastPartnerIdx].sentence.hanzi);
+      playAudio(turns[lastPartnerIdx].sentence.hanzi, false);
     }
   }, [activeIdx, turns]);
 
