@@ -42,7 +42,7 @@ export function TopBar({ back, title, right }: { back?: string; title?: string; 
           ←
         </Link>
       ) : (
-        <span className="font-extrabold text-accent text-lg tracking-tight">Pīnyīn Path</span>
+        <span className="font-extrabold text-accent text-lg tracking-tight">Lingo</span>
       )}
       {title ? <h1 className="text-lg font-bold m-0">{title}</h1> : <span />}
       {right ?? <span className="w-10" />}

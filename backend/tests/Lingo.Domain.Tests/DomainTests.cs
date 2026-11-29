@@ -263,7 +263,7 @@ public sealed class DomainTests
 
         // Verify Block 2 personalized sentences resolve with real age & birthday
         var profile = SampleProfile();
-        var s = PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b2-l7-s4")!, profile)!;
+        var s = PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b2-l8-s4")!, profile)!;
         Assert.Equal("Wǒ shì Ruìdiǎnrén, wǒ de shēngrì shì sì yuè shí'èr hào.", s.Text);
         Assert.Equal("I'm Swedish, and my birthday is April 12.", s.English);
     }
@@ -275,7 +275,7 @@ public sealed class DomainTests
         Assert.Equal(11, CurriculumCatalog.Blocks.Count);
 
         // Block 1 review, Block 2 review, Block 3 phrases & review include guided dialogues
-        foreach (var lessonId in new[] { "b1-l11", "b2-l7", "b3-l4", "b3-l6" })
+        foreach (var lessonId in new[] { "b1-l11", "b2-l8", "b3-l4", "b3-l6" })
         {
             var idx = CurriculumCatalog.FindLessonIndex(lessonId);
             Assert.True(idx >= 0, $"Missing lesson {lessonId}");

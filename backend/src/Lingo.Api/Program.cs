@@ -1,12 +1,16 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.RateLimiting;
 using FluentValidation;
+using Lingo.Application.Abstractions;
 using Lingo.Application.Contracts;
 using Lingo.Application.Services;
 using Lingo.Application.Validators;
 using Lingo.Domain.Common;
 using Lingo.Infrastructure;
 using Lingo.Infrastructure.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -19,28 +23,82 @@ builder.Services.AddValidatorsFromAssemblyContaining<AuthRequestValidator>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 
+builder.Services.Configure<ForwardedHeadersOptions>(opt =>
+{
+    opt.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opt.KnownNetworks.Clear();
+    opt.KnownProxies.Clear();
+});
+
 builder.Services.AddRateLimiter(opt =>
 {
     opt.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    opt.AddFixedWindowLimiter("auth", limiter =>
+    opt.OnRejected = async (context, ct) =>
     {
-        limiter.PermitLimit = 15;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0;
-    });
+        var ip = ClientIp(context.HttpContext);
+        var ua = context.HttpContext.Request.Headers.UserAgent.ToString();
+        var alerts = context.HttpContext.RequestServices.GetService<ISecurityAlertService>();
+        if (alerts is not null)
+            await alerts.RecordRateLimitedAsync(ip, context.HttpContext.Request.Path, ua, ct);
+
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "rate_limited",
+            Detail = "Too many attempts. Please wait a few minutes and try again.",
+        }, ct);
+    };
+
+    opt.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ClientIp(httpContext),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 12,
+                Window = TimeSpan.FromMinutes(5),
+                QueueLimit = 0,
+            }));
 });
 
 var app = builder.Build();
 
-// Auto-apply EF migrations in Development when using a relational provider (PostgreSQL)
-if (app.Environment.IsDevelopment())
+app.UseForwardedHeaders();
+
+// Auto-apply EF migrations for relational databases (PostgreSQL in dev & prod)
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<LingoDbContext>();
     if (db.Database.IsRelational())
         await db.Database.MigrateAsync();
+}
+
+if (app.Environment.IsDevelopment())
+{
     app.MapOpenApi();
 }
+else
+{
+    app.UseHsts();
+}
+
+// Security headers on every response
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "same-origin";
+    ctx.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    ctx.Response.Headers["Content-Security-Policy"] =
+        "default-src 'self'; " +
+        "script-src 'self' 'unsafe-inline'; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src 'self' https://fonts.gstatic.com; " +
+        "img-src 'self' data:; " +
+        "connect-src 'self'; " +
+        "base-uri 'self'; frame-ancestors 'none'";
+    await next();
+});
 
 // Global exception handling: map DomainException to 400/404/409 ProblemDetails
 app.UseExceptionHandler(errApp =>
@@ -89,17 +147,46 @@ api.MapGet("/catalog/options", () => Results.Ok(LearningAppService.GetProfileOpt
 // ---------------- Auth ----------------
 var auth = api.MapGroup("/auth");
 
+auth.MapGet("/config", (IConfiguration config) =>
+{
+    var inviteCode = GetInviteCode(config);
+    return Results.Ok(new AuthConfigResponse(!string.IsNullOrWhiteSpace(inviteCode)));
+});
+
 auth.MapPost("/register", async (
     AuthRequest req,
+    HttpContext http,
+    IConfiguration config,
     IValidator<AuthRequest> validator,
     UserManager<ApplicationUser> users,
-    SignInManager<ApplicationUser> signIn) =>
+    SignInManager<ApplicationUser> signIn,
+    ISecurityAlertService alerts,
+    CancellationToken ct) =>
 {
-    var validation = await validator.ValidateAsync(req);
+    var validation = await validator.ValidateAsync(req, ct);
     if (!validation.IsValid)
         return Results.ValidationProblem(validation.ToDictionary());
 
+    var ip = ClientIp(http);
+    var ua = http.Request.Headers.UserAgent.ToString();
     var username = req.Username.Trim();
+
+    var requiredInvite = GetInviteCode(config);
+    if (!string.IsNullOrWhiteSpace(requiredInvite))
+    {
+        var supplied = req.InviteCode?.Trim() ?? string.Empty;
+        if (!FixedTimeEquals(supplied, requiredInvite))
+        {
+            await alerts.RecordInvalidInviteAsync(ip, username, ua, ct);
+            return Results.Json(new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "invalid_invite",
+                Detail = "A valid invite code is required to create an account.",
+            }, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
     var existing = await users.FindByNameAsync(username);
     if (existing is not null)
         return Results.Conflict(new ProblemDetails { Status = 409, Title = "username_taken", Detail = "That username is already taken." });
@@ -114,25 +201,50 @@ auth.MapPost("/register", async (
             Detail = string.Join(" ", result.Errors.Select(e => e.Description))
         });
 
+    await alerts.RecordNewAccountAsync(ip, username, ua, ct);
     await signIn.SignInAsync(user, isPersistent: true);
     return Results.Created("/api/auth/me", new MeResponse(user.Id, user.UserName!, false, null));
 }).RequireRateLimiting("auth");
 
 auth.MapPost("/login", async (
     AuthRequest req,
+    HttpContext http,
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
-    LearningAppService learning) =>
+    LearningAppService learning,
+    ISecurityAlertService alerts,
+    CancellationToken ct) =>
 {
-    var user = await users.FindByNameAsync(req.Username.Trim());
+    var ip = ClientIp(http);
+    var ua = http.Request.Headers.UserAgent.ToString();
+    var username = req.Username.Trim();
+
+    var user = await users.FindByNameAsync(username);
     if (user is null)
+    {
+        await alerts.RecordFailedLoginAsync(ip, username, ua, lockedOut: false, ct);
         return Results.Unauthorized();
+    }
 
-    var check = await signIn.PasswordSignInAsync(user, req.Password, isPersistent: true, lockoutOnFailure: false);
+    var check = await signIn.PasswordSignInAsync(user, req.Password, isPersistent: true, lockoutOnFailure: true);
+    if (check.IsLockedOut)
+    {
+        await alerts.RecordFailedLoginAsync(ip, user.UserName!, ua, lockedOut: true, ct);
+        return Results.Json(new ProblemDetails
+        {
+            Status = StatusCodes.Status423Locked,
+            Title = "account_locked",
+            Detail = "Too many failed attempts. This account is temporarily locked for 15 minutes.",
+        }, statusCode: StatusCodes.Status423Locked);
+    }
+
     if (!check.Succeeded)
+    {
+        await alerts.RecordFailedLoginAsync(ip, user.UserName!, ua, lockedOut: false, ct);
         return Results.Unauthorized();
+    }
 
-    var profile = await learning.GetProfileAsync(user.Id);
+    var profile = await learning.GetProfileAsync(user.Id, ct);
     return Results.Ok(new MeResponse(user.Id, user.UserName!, profile is not null, profile));
 }).RequireRateLimiting("auth");
 
@@ -249,9 +361,30 @@ api.MapPost("/progress/reset", async (ClaimsPrincipal principal, LearningAppServ
     return Results.Ok(new { ok = true });
 }).RequireAuthorization();
 
+// Serve built React SPA from wwwroot in production container
+if (Directory.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot")))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    app.MapFallbackToFile("index.html");
+}
+
 app.Run();
 
 static Guid GetUserId(ClaimsPrincipal principal) =>
     Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+static string ClientIp(HttpContext ctx) =>
+    ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+static string? GetInviteCode(IConfiguration config) =>
+    config["Security:InviteCode"] ?? Environment.GetEnvironmentVariable("INVITE_CODE");
+
+static bool FixedTimeEquals(string a, string b)
+{
+    var ba = Encoding.UTF8.GetBytes(a);
+    var bb = Encoding.UTF8.GetBytes(b);
+    return ba.Length == bb.Length && CryptographicOperations.FixedTimeEquals(ba, bb);
+}
 
 public partial class Program;

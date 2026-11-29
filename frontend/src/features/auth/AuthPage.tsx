@@ -1,23 +1,29 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../api/client';
 
 export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
+
+  const { data: authConfig } = useQuery({ queryKey: ['authConfig'], queryFn: api.authConfig });
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      const me = mode === 'login' ? await api.login(username.trim(), password) : await api.register(username.trim(), password);
+      const me =
+        mode === 'login'
+          ? await api.login(username.trim(), password)
+          : await api.register(username.trim(), password, inviteCode.trim() || undefined);
       qc.setQueryData(['me'], me);
       navigate(me.hasProfile ? '/' : '/welcome', { replace: true });
     } catch (err) {
@@ -35,7 +41,7 @@ export function AuthPage() {
     <div className="max-w-lg mx-auto px-4 pt-[8vh] pb-12 animate-enter-up">
       <div className="text-center mb-6">
         <div className="text-5xl mb-1 animate-celebrate">🧱</div>
-        <h1 className="text-3xl font-extrabold text-accent tracking-tight">Pīnyīn Path</h1>
+        <h1 className="text-3xl font-extrabold text-accent tracking-tight">Lingo</h1>
         <p className="text-muted max-w-sm mx-auto mt-1">
           Learn Mandarin one building block at a time — starting with words about you.
         </p>
@@ -74,6 +80,20 @@ export function AuthPage() {
           />
           {mode === 'register' && <p className="text-xs text-muted mt-1">At least 8 characters.</p>}
         </div>
+
+        {mode === 'register' && authConfig?.inviteRequired && (
+          <div>
+            <label htmlFor="inviteCode" className="block font-semibold text-sm mb-1.5">Invite code</label>
+            <input
+              id="inviteCode"
+              type="password"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              required
+              className="input-field px-3.5 py-3"
+            />
+          </div>
+        )}
 
         {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
 

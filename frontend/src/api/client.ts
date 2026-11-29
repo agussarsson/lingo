@@ -48,9 +48,10 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 }
 
 export const api = {
+  authConfig: () => request<{ inviteRequired: boolean }>('GET', '/api/auth/config'),
   me: () => request<MeResponse>('GET', '/api/auth/me'),
-  register: (username: string, password: string) =>
-    request<MeResponse>('POST', '/api/auth/register', { username, password }),
+  register: (username: string, password: string, inviteCode?: string) =>
+    request<MeResponse>('POST', '/api/auth/register', { username, password, inviteCode: inviteCode || null }),
   login: (username: string, password: string) =>
     request<MeResponse>('POST', '/api/auth/login', { username, password }),
   logout: () => request<{ ok: boolean }>('POST', '/api/auth/logout'),

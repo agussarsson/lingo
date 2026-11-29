@@ -1,5 +1,6 @@
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
+using Lingo.Domain.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
     public DbSet<LessonCompletion> LessonCompletions => Set<LessonCompletion>();
     public DbSet<ReviewItem> ReviewItems => Set<ReviewItem>();
     public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
+    public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -85,6 +87,18 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SecurityEvent>(e =>
+        {
+            e.ToTable("security_events");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EventType).HasMaxLength(32).IsRequired();
+            e.Property(x => x.IpAddress).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Username).HasMaxLength(64);
+            e.Property(x => x.UserAgent).HasMaxLength(256);
+            e.Property(x => x.Details).HasMaxLength(500).IsRequired();
+            e.HasIndex(x => new { x.EventType, x.IpAddress, x.OccurredAt });
         });
     }
 }

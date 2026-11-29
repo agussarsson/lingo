@@ -1,6 +1,7 @@
 using Lingo.Application.Abstractions;
 using Lingo.Application.Services;
 using Lingo.Infrastructure.Persistence;
+using Lingo.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -37,6 +38,9 @@ public static class DependencyInjection
             opt.Password.RequireUppercase = false;
             opt.Password.RequireNonAlphanumeric = false;
             opt.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-";
+            opt.Lockout.AllowedForNewUsers = true;
+            opt.Lockout.MaxFailedAccessAttempts = 5;
+            opt.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         })
         .AddEntityFrameworkStores<LingoDbContext>()
         .AddSignInManager();
@@ -47,6 +51,7 @@ public static class DependencyInjection
                 opt.Cookie.Name = "lingo_session";
                 opt.Cookie.HttpOnly = true;
                 opt.Cookie.SameSite = SameSiteMode.Lax;
+                opt.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 opt.ExpireTimeSpan = TimeSpan.FromDays(30);
                 opt.SlidingExpiration = true;
                 opt.Events = new CookieAuthenticationEvents
@@ -65,6 +70,8 @@ public static class DependencyInjection
             });
 
         services.AddAuthorization();
+        services.AddHttpClient("Resend");
+        services.AddScoped<ISecurityAlertService, SecurityAlertService>();
         services.AddScoped<ILearnerRepository, LearnerRepository>();
         services.AddScoped<LearningAppService>();
         services.AddSingleton<IClock, SystemClock>();

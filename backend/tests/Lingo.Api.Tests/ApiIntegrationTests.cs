@@ -147,4 +147,32 @@ public sealed class ApiIntegrationTests
         var loggedIn = await login.Content.ReadFromJsonAsync<MeResponse>();
         Assert.True(loggedIn!.HasProfile);
     }
+
+    [Fact]
+    public async Task RepeatedFailedLogins_TriggerAccountLockoutAndSecurityAuditLog()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("locktest", "strongpass123"));
+        Assert.Equal(HttpStatusCode.Created, reg.StatusCode);
+        await client.PostAsync("/api/auth/logout", null);
+
+        // 4 failed attempts return 401; 5th triggers 423 Locked
+        for (var i = 0; i < 4; i++)
+        {
+            var bad = await client.PostAsJsonAsync("/api/auth/login", new AuthRequest("locktest", "wrongpassword"));
+            Assert.Equal(HttpStatusCode.Unauthorized, bad.StatusCode);
+        }
+
+        var locked = await client.PostAsJsonAsync("/api/auth/login", new AuthRequest("locktest", "wrongpassword"));
+        Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);
+
+        // Security audit log persisted failed logins + account_locked
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LingoDbContext>();
+        var events = await db.SecurityEvents.ToListAsync();
+        Assert.Contains(events, e => e.EventType == "account_created" && e.Username == "locktest");
+        Assert.Contains(events, e => e.EventType == "account_locked" && e.Username == "locktest");
+    }
 }
