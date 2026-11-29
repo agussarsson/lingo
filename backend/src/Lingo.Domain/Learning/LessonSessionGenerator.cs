@@ -6,6 +6,20 @@ namespace Lingo.Domain.Learning;
 public sealed record MatchPair(string Id, string Pinyin, string English, string Hanzi);
 public sealed record WordTile(int Key, string Pinyin);
 
+public sealed record DialogueTurnStep(
+    string Speaker, // "partner" | "user"
+    string? Cue,
+    ResolvedSentence Sentence,
+    IReadOnlyList<WordTile>? Tiles = null,
+    IReadOnlyList<string>? ExpectedOrder = null);
+
+public sealed record DialogueData(
+    string Id,
+    string PartnerName,
+    string PartnerEmoji,
+    string Title,
+    IReadOnlyList<DialogueTurnStep> Turns);
+
 public sealed record SessionStep(
     string Type,
     string Phase,
@@ -21,7 +35,8 @@ public sealed record SessionStep(
     IReadOnlyDictionary<string, ResolvedItem>? OptionItems = null,
     IReadOnlyList<MatchPair>? Pairs = null,
     IReadOnlyList<WordTile>? Tiles = null,
-    IReadOnlyList<string>? ExpectedOrder = null);
+    IReadOnlyList<string>? ExpectedOrder = null,
+    DialogueData? Dialogue = null);
 
 public sealed record LessonContent(
     IReadOnlyList<ResolvedItem> NewItems,
@@ -90,6 +105,7 @@ public static class LessonSessionGenerator
         LearnerProfile profile,
         bool testOnly = false,
         IReadOnlyList<string>? dueWeakWordKeys = null,
+        IReadOnlyList<string>? refreshWordKeys = null,
         Random? rng = null)
     {
         rng ??= Random.Shared;
@@ -101,11 +117,12 @@ public static class LessonSessionGenerator
         var steps = new List<SessionStep>();
         void Add(SessionStep? step) { if (step is not null) steps.Add(step); }
 
-        // Optional weak-word warmup (words previously missed on meaning, with exponential dropoff)
-        if (!testOnly && dueWeakWordKeys is { Count: > 0 })
+        // Optional warmup: due weak words + 1–2 older completed words for memory refresh
+        if (!testOnly)
         {
             var newIds = newItems.Select(i => i.Id).ToHashSet();
-            var weakItems = dueWeakWordKeys
+            var lessonIds = newIds.Concat(reviewItems.Select(i => i.Id)).ToHashSet();
+            var weakItems = (dueWeakWordKeys ?? [])
                 .Where(k => k.StartsWith("w:", StringComparison.Ordinal))
                 .Select(k => PersonalizationService.GetItem(k[2..], profile))
                 .Where(i => i is not null && !i.NoQuiz && !newIds.Contains(i.Id))
@@ -114,11 +131,25 @@ public static class LessonSessionGenerator
                 .Take(3)
                 .ToList();
 
-            if (weakItems.Count > 0)
+            var weakIds = weakItems.Select(i => i.Id).ToHashSet();
+            var refreshItems = (refreshWordKeys ?? [])
+                .Where(k => k.StartsWith("w:", StringComparison.Ordinal))
+                .Select(k => PersonalizationService.GetItem(k[2..], profile))
+                .Where(i => i is not null && !i.NoQuiz && !lessonIds.Contains(i.Id) && !weakIds.Contains(i.Id))
+                .Cast<ResolvedItem>()
+                .DistinctBy(i => i.Id)
+                .Take(weakItems.Count > 0 ? 1 : 2)
+                .ToList();
+
+            var warmupItems = weakItems.Concat(refreshItems).ToList();
+            if (warmupItems.Count > 0)
             {
-                Add(Intro("warmup", "🎯", "Weak-word warmup",
-                    $"Quick refresh on {weakItems.Count} word{(weakItems.Count > 1 ? "s" : "")} you mixed up before."));
-                foreach (var w in weakItems)
+                var warmupTitle = weakItems.Count > 0 ? "Warmup" : "Memory refresh";
+                var warmupText = weakItems.Count > 0
+                    ? $"Quick refresh on {warmupItems.Count} earlier word{(warmupItems.Count > 1 ? "s" : "")}."
+                    : $"Keep {warmupItems.Count} earlier word{(warmupItems.Count > 1 ? "s" : "")} fresh before today's lesson.";
+                Add(Intro("warmup", weakItems.Count > 0 ? "🎯" : "🔁", warmupTitle, warmupText));
+                foreach (var w in warmupItems)
                 {
                     Add(rng.Next(2) == 0
                         ? McMeaning("warmup", w, pool, profile, rng)
@@ -179,6 +210,11 @@ public static class LessonSessionGenerator
                 }
                 foreach (var s in Shuffle(sentences, rng))
                     Add(McSentence("practice", s, sentences.Where(o => o.Id != s.Id).ToList(), rng));
+                if (lesson.Dialogues is { Count: > 0 })
+                {
+                    foreach (var d in lesson.Dialogues)
+                        Add(BuildDialogue("practice", d, pool, profile, rng));
+                }
             }
 
             foreach (var s in sentences)
@@ -328,6 +364,41 @@ public static class LessonSessionGenerator
             .Select((p, idx) => new WordTile(idx, p))
             .ToList();
         return new("build", phase, true, SrsKey: SentenceKey(sentence), Sentence: sentence, Tiles: tiles, ExpectedOrder: expected);
+    }
+
+    private static SessionStep? BuildDialogue(
+        string phase,
+        DialogueTemplate template,
+        IReadOnlyList<ResolvedItem> pool,
+        LearnerProfile profile,
+        Random rng)
+    {
+        var turns = new List<DialogueTurnStep>();
+        foreach (var t in template.Turns)
+        {
+            var resolved = PersonalizationService.ResolveSentence(t.Sentence, profile);
+            if (resolved is null) return null;
+            if (t.Speaker == "user")
+            {
+                var expected = resolved.Words.Select(w => w.Pinyin).ToList();
+                var used = expected.ToHashSet();
+                var extras = Shuffle(pool.Where(i => !used.Contains(i.Pinyin)).ToList(), rng)
+                    .Take(2)
+                    .Select(i => i.Pinyin);
+                var tiles = Shuffle(expected.Concat(extras).ToList(), rng)
+                    .Select((p, idx) => new WordTile(idx, p))
+                    .ToList();
+                var cue = PersonalizationService.FillTemplate(t.CueTemplate, profile);
+                turns.Add(new("user", cue, resolved, tiles, expected));
+            }
+            else
+            {
+                turns.Add(new("partner", null, resolved));
+            }
+        }
+
+        return new("dialogue", phase, false,
+            Dialogue: new DialogueData(template.Id, template.PartnerName, template.PartnerEmoji, template.Title, turns));
     }
 
     private static SessionStep? McSentence(string phase, ResolvedSentence sentence, IReadOnlyList<ResolvedSentence> others, Random rng)

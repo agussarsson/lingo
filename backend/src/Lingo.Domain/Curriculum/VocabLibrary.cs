@@ -56,6 +56,25 @@ public static class VocabLibrary
         ["shengri"] = new("shēngrì", "生日", "birthday", "Literally \"birth day\"."),
         ["jintian"] = new("jīntiān", "今天", "today"),
         ["ji"] = new("jǐ", "几", "which / how many (small number)", "Used for dates: \"jǐ yuè jǐ hào?\" = what month and day?"),
+        // Block 3 — Ordering food & drinks
+        ["yao"] = new("yào", "要", "to want / to order", "The go-to verb when ordering: \"wǒ yào ...\" = I'd like ..."),
+        ["he"] = new("hē", "喝", "to drink"),
+        ["bei"] = new("bēi", "杯", "cup / glass (measure word)", "Put between a number and a drink: \"yī bēi kāfēi\" = one cup of coffee."),
+        ["shui"] = new("shuǐ", "水", "water"),
+        ["cha"] = new("chá", "茶", "tea"),
+        ["kafei"] = new("kāfēi", "咖啡", "coffee"),
+        ["haishi"] = new("háishi", "还是", "or (in questions)", "Used when offering a choice in a question: \"chá háishi kāfēi?\" = tea or coffee?"),
+        ["chi"] = new("chī", "吃", "to eat"),
+        ["mifan"] = new("mǐfàn", "米饭", "rice"),
+        ["miantiao"] = new("miàntiáo", "面条", "noodles"),
+        ["baozi"] = new("bāozi", "包子", "steamed bun(s)"),
+        ["ge"] = new("gè", "个", "(general measure word)", "The most common measure word in Mandarin: \"yī gè bāozi\" = one steamed bun."),
+        ["liang"] = new("liǎng", "两", "two (before a measure word)", "Use liǎng instead of èr when counting things: \"liǎng bēi chá\" = two cups of tea."),
+        ["duoshao"] = new("duōshao", "多少", "how much / how many"),
+        ["qian"] = new("qián", "钱", "money"),
+        ["kuai"] = new("kuài", "块", "yuan / bucks (currency)", "Everyday spoken word for Chinese currency: \"shí kuài\" = 10 yuan."),
+        ["maidan"] = new("mǎidān", "买单", "check / bill (at a restaurant)", "Literally \"buy the bill\" — say this when you're ready to pay."),
+        ["qingwen"] = new("qǐngwèn", "请问", "excuse me / may I ask"),
     };
 
     public static readonly IReadOnlyDictionary<string, CountryEntry> Countries = new Dictionary<string, CountryEntry>

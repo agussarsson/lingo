@@ -20,6 +20,18 @@ public sealed record SentenceTemplate(
     string EnglishTemplate,
     string? LiteralTemplate = null);
 
+public sealed record DialogueTurnTemplate(
+    string Speaker, // "partner" | "user"
+    string? CueTemplate, // Prompt shown to user when Speaker == "user"
+    SentenceTemplate Sentence);
+
+public sealed record DialogueTemplate(
+    string Id,
+    string PartnerName,
+    string PartnerEmoji,
+    string Title,
+    IReadOnlyList<DialogueTurnTemplate> Turns);
+
 public sealed record LessonDefinition(
     string Id,
     string BlockId,
@@ -28,7 +40,8 @@ public sealed record LessonDefinition(
     IReadOnlyList<string> NewWords,
     IReadOnlyList<string> ReviewWords,
     IReadOnlyList<SentenceTemplate> Sentences,
-    bool IsIntroSummary = false);
+    bool IsIntroSummary = false,
+    IReadOnlyList<DialogueTemplate>? Dialogues = null);
 
 public sealed record BlockDefinition(
     string Id,
@@ -147,7 +160,18 @@ public static class CurriculumCatalog
                     new("b1-l11-s5", ["hen", "gaoxing", "renshi", "ni", "!"], "Nice to meet you!"),
                     new("b1-l11-s6", ["ni", "ne", "?", "ni", "jiao", "shenme", "mingzi", "?"], "And you? What's your name?"),
                 ],
-                IsIntroSummary: true),
+                IsIntroSummary: true,
+                Dialogues:
+                [
+                    new("b1-d1", "Měi", "👩🏻", "Meet Měi",
+                    [
+                        new("partner", null, new("b1-d1-t1", ["ni", "hao", "!", "ni", "jiao", "shenme", "mingzi", "?"], "Hi! What's your name?")),
+                        new("user", "Say hi and tell Měi your name.", new("b1-d1-t2", ["ni", "hao", ",", "wo", "jiao", "{name}", "."], "Hi, I'm {name}.")),
+                        new("partner", null, new("b1-d1-t3", ["hen", "gaoxing", "renshi", "ni", "!"], "Nice to meet you!")),
+                        new("user", "Ask Měi how she is doing.", new("b1-d1-t4", ["ni", "hao", "ma", "?"], "How are you?")),
+                        new("partner", null, new("b1-d1-t5", ["wo", "hen", "hao", ",", "xiexie", "!"], "I'm good, thank you!")),
+                    ]),
+                ]),
         ]);
 
     public static readonly BlockDefinition Block2 = new(
@@ -208,6 +232,95 @@ public static class CurriculumCatalog
                     new("b2-l7-s3", ["ni", "hao", "!", "wo", "jiao", "{name}", ",", "wo", "jinnian", "{age}", "sui", "."], "Hi! I'm {name}, I'm {age} years old this year."),
                     new("b2-l7-s4", ["wo", "shi", "{nationality}", ",", "wo", "de", "shengri", "shi", "{birthday}", "."], "I'm {nationality}, and my birthday is {birthday}."),
                     new("b2-l7-s5", ["jintian", "shi", "wo", "de", "shengri", "!"], "Today is my birthday!"),
+                ],
+                Dialogues:
+                [
+                    new("b2-d1", "Měi", "👩🏻", "Age & birthday with Měi",
+                    [
+                        new("partner", null, new("b2-d1-t1", ["ni", "hao", "!", "ni", "duo", "da", "?"], "Hi! How old are you?")),
+                        new("user", "Tell Měi your age and ask back.", new("b2-d1-t2", ["wo", "{age}", "sui", ",", "ni", "ne", "?"], "I'm {age} years old, and you?")),
+                        new("partner", null, new("b2-d1-t3", ["ni", "de", "shengri", "shi", "ji", "yue", "ji", "hao_day", "?"], "When is your birthday?")),
+                        new("user", "Tell Měi your birthday.", new("b2-d1-t4", ["wo", "de", "shengri", "shi", "{birthday}", "."], "My birthday is {birthday}.")),
+                    ]),
+                ]),
+        ]);
+
+    public static readonly BlockDefinition Block3 = new(
+        Id: "b3",
+        Title: "Ordering food & drinks",
+        Emoji: "🍜",
+        Description: "Order coffee, tea, noodles and steamed buns, use measure words, and ask for the bill.",
+        Lessons:
+        [
+            new("b3-l1", "b3", LessonKind.Words, "Drinks & ordering",
+                ["yao", "he", "bei", "shui", "cha", "kafei"],
+                ["wo", "yi"],
+                [
+                    new("b3-l1-s1", ["wo", "yao", "yi", "bei", "kafei", "."], "I want a cup of coffee.", "I want one cup coffee."),
+                    new("b3-l1-s2", ["wo", "yao", "yi", "bei", "cha", "."], "I want a cup of tea.", "I want one cup tea."),
+                ]),
+            new("b3-l2", "b3", LessonKind.Phrases, "Ordering a drink",
+                ["haishi"],
+                ["yao", "he", "bei", "shui", "cha", "kafei", "yi", "xiexie", "ma", "shenme"],
+                [
+                    new("b3-l2-s1", ["ni", "yao", "he", "shenme", "?"], "What would you like to drink?", "You want drink what?"),
+                    new("b3-l2-s2", ["ni", "yao", "cha", "haishi", "kafei", "?"], "Do you want tea or coffee?"),
+                    new("b3-l2-s3", ["wo", "yao", "yi", "bei", "shui", ",", "xiexie", "."], "I'd like a glass of water, thanks."),
+                    new("b3-l2-s4", ["ni", "xihuan", "he", "kafei", "ma", "?"], "Do you like drinking coffee?"),
+                ]),
+            new("b3-l3", "b3", LessonKind.Words, "Food basics",
+                ["chi", "mifan", "miantiao", "baozi", "ge", "liang"],
+                ["wo", "yao", "yi"],
+                [
+                    new("b3-l3-s1", ["wo", "yao", "liang", "ge", "baozi", "."], "I want two steamed buns.", "I want two (measure) steamed buns."),
+                    new("b3-l3-s2", ["wo", "xihuan", "chi", "miantiao", "."], "I like eating noodles."),
+                ]),
+            new("b3-l4", "b3", LessonKind.Phrases, "Ordering food",
+                [],
+                ["chi", "mifan", "miantiao", "baozi", "ge", "liang", "yao", "haishi", "bei", "cha"],
+                [
+                    new("b3-l4-s1", ["ni", "yao", "chi", "shenme", "?"], "What would you like to eat?", "You want eat what?"),
+                    new("b3-l4-s2", ["ni", "yao", "mifan", "haishi", "miantiao", "?"], "Do you want rice or noodles?"),
+                    new("b3-l4-s3", ["wo", "yao", "liang", "ge", "baozi", ",", "xiexie", "."], "I'd like two steamed buns, thanks."),
+                    new("b3-l4-s4", ["wo", "yao", "liang", "bei", "cha", "."], "I want two cups of tea."),
+                ],
+                Dialogues:
+                [
+                    new("b3-d1", "Waiter", "🧑‍🍳", "Order at a café",
+                    [
+                        new("partner", null, new("b3-d1-t1", ["ni", "hao", "!", "ni", "yao", "he", "shenme", "?"], "Hello! What would you like to drink?")),
+                        new("user", "Order one cup of coffee.", new("b3-d1-t2", ["wo", "yao", "yi", "bei", "kafei", "."], "I want a cup of coffee.")),
+                        new("partner", null, new("b3-d1-t3", ["ni", "yao", "chi", "shenme", "?"], "What would you like to eat?")),
+                        new("user", "Order two steamed buns and say thanks.", new("b3-d1-t4", ["wo", "yao", "liang", "ge", "baozi", ",", "xiexie", "."], "I'd like two steamed buns, thanks.")),
+                    ]),
+                ]),
+            new("b3-l5", "b3", LessonKind.Words, "Paying & prices",
+                ["duoshao", "qian", "kuai", "maidan", "qingwen"],
+                ["shi10", "ershi", "xiexie"],
+                [
+                    new("b3-l5-s1", ["qingwen", ",", "duoshao", "qian", "?"], "Excuse me, how much is it?", "Excuse-me, how-much money?"),
+                    new("b3-l5-s2", ["ershi", "kuai", "."], "Twenty yuan."),
+                ]),
+            new("b3-l6", "b3", LessonKind.Review, "At the restaurant!",
+                [],
+                ["yao", "he", "chi", "bei", "ge", "liang", "duoshao", "qian", "kuai", "maidan", "qingwen"],
+                [
+                    new("b3-l6-s1", ["ni", "hao", ",", "wo", "yao", "yi", "bei", "kafei", "."], "Hi, I'd like a cup of coffee."),
+                    new("b3-l6-s2", ["wo", "yao", "liang", "ge", "baozi", "."], "I'd like two steamed buns."),
+                    new("b3-l6-s3", ["qingwen", ",", "duoshao", "qian", "?"], "Excuse me, how much is it?"),
+                    new("b3-l6-s4", ["qingwen", ",", "maidan", "!"], "Excuse me, check please!"),
+                ],
+                Dialogues:
+                [
+                    new("b3-d2", "Waiter", "🍜", "Order & pay",
+                    [
+                        new("partner", null, new("b3-d2-t1", ["ni", "hao", "!", "ni", "yao", "cha", "haishi", "kafei", "?"], "Hi! Do you want tea or coffee?")),
+                        new("user", "Order one cup of tea.", new("b3-d2-t2", ["wo", "yao", "yi", "bei", "cha", "."], "I want a cup of tea.")),
+                        new("partner", null, new("b3-d2-t3", ["hao", "!"], "OK!")),
+                        new("user", "Excuse yourself and ask how much it is.", new("b3-d2-t4", ["qingwen", ",", "duoshao", "qian", "?"], "Excuse me, how much is it?")),
+                        new("partner", null, new("b3-d2-t5", ["shi10", "kuai", "."], "Ten yuan.")),
+                        new("user", "Say thank you and goodbye.", new("b3-d2-t6", ["xiexie", ",", "zaijian", "!"], "Thanks, goodbye!")),
+                    ]),
                 ]),
         ]);
 
@@ -215,14 +328,18 @@ public static class CurriculumCatalog
     [
         Block1,
         Block2,
-        new("b3", "Ordering", "🍜", "Order food and drinks you actually like.", [], ComingSoon: true),
-        new("b4", "Asking for directions", "🧭", "Find your way around.", [], ComingSoon: true,
+        Block3,
+        new("b4", "Time & daily plans", "🕒", "Tell time, talk about today and tomorrow, and say where you're going.", [], ComingSoon: true),
+        new("b5", "Asking for directions", "🧭", "Find your way around.", [], ComingSoon: true,
             TeaserFactory: (p, _) => string.IsNullOrWhiteSpace(p.City)
                 ? "Find your way around a city."
                 : $"Find your way around — starting with {p.City}."),
-        new("b5", "Describing yourself", "🪞", "Talk about your looks and personality.", [], ComingSoon: true),
-        new("b6", "Describing objects", "🎒", "Colours, sizes and the things around you.", [], ComingSoon: true),
-        new("b7", "Growing your vocabulary", "🌱", "More words around your interests.", [], ComingSoon: true),
+        new("b6", "Describing yourself & people", "🪞", "Talk about feelings, personality, family and friends.", [], ComingSoon: true),
+        new("b7", "Describing objects & shopping", "🎒", "Colours, sizes, prices and everyday things around you.", [], ComingSoon: true),
+        new("b8", "Past & life experiences", "🕰️", "Talk about yesterday, what you've done and places you've been.", [], ComingSoon: true),
+        new("b9", "Making plans & invitations", "📅", "Invite friends for coffee, make plans and respond politely.", [], ComingSoon: true),
+        new("b10", "Weather, feelings & survival", "🌦️", "Talk about the weather, how you feel and ask people to slow down.", [], ComingSoon: true),
+        new("b11", "Expanding your vocabulary", "🌱", "Deeper vocabulary built around your hobbies, work and interests.", [], ComingSoon: true),
     ];
 
     public static readonly IReadOnlyList<LessonDefinition> Lessons =

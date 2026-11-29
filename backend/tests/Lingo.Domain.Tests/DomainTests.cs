@@ -267,4 +267,28 @@ public sealed class DomainTests
         Assert.Equal("Wǒ shì Ruìdiǎnrén, wǒ de shēngrì shì sì yuè shí'èr hào.", s.Text);
         Assert.Equal("I'm Swedish, and my birthday is April 12.", s.English);
     }
+
+    [Fact]
+    public void DialoguesAndOlderWordRefreshers_ResolveCleanly()
+    {
+        var profile = SampleProfile();
+        Assert.Equal(11, CurriculumCatalog.Blocks.Count);
+
+        // Block 1 review, Block 2 review, Block 3 phrases & review include guided dialogues
+        foreach (var lessonId in new[] { "b1-l11", "b2-l7", "b3-l4", "b3-l6" })
+        {
+            var idx = CurriculumCatalog.FindLessonIndex(lessonId);
+            Assert.True(idx >= 0, $"Missing lesson {lessonId}");
+            var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, rng: new Random(7));
+            var dialogue = Assert.Single(steps, s => s.Type == "dialogue").Dialogue!;
+            Assert.Contains(dialogue.Turns, t => t.Speaker == "partner");
+            Assert.Contains(dialogue.Turns, t => t.Speaker == "user" && t.Tiles is { Count: > 0 });
+        }
+
+        // Older completed words are blended into future lessons as memory refreshers
+        var b3Idx = CurriculumCatalog.FindLessonIndex("b3-l1");
+        var stepsWithRefresh = LessonSessionGenerator.BuildLessonSteps(
+            b3Idx, profile, refreshWordKeys: ["w:zaijian", "w:mingzi"], rng: new Random(3));
+        Assert.Contains(stepsWithRefresh, s => s.Phase == "warmup" && (s.SrsKey == "w:zaijian" || s.SrsKey == "w:mingzi"));
+    }
 }

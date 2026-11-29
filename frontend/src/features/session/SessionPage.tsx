@@ -5,6 +5,7 @@ import { api, ApiError } from '../../api/client';
 import type {
   CompleteLessonResponse,
   CompleteReviewResponse,
+  DialogueData,
   MatchPair,
   ResolvedItem,
   SessionResponse,
@@ -551,6 +552,10 @@ function StepRenderer({
     return <MatchStep pairs={step.pairs} onNext={onNext} />;
   }
 
+  if (step.type === 'dialogue' && step.dialogue) {
+    return <DialogueStep dialogue={step.dialogue} onNext={onNext} />;
+  }
+
   if (step.type === 'build' && step.sentence && step.tiles && step.expectedOrder) {
     return <BuildStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
   }
@@ -905,6 +910,185 @@ function BuildStep({
           }
           onNext={onNext}
         />
+      )}
+    </>
+  );
+}
+
+function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: () => void }) {
+  const { turns } = dialogue;
+
+  // Reveal initial partner turns until the first user turn (or end)
+  const firstUserIdx = turns.findIndex((t) => t.speaker === 'user');
+  const [activeIdx, setActiveIdx] = useState(firstUserIdx === -1 ? turns.length : firstUserIdx);
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [wrongMsg, setWrongMsg] = useState<string | null>(null);
+  const [revealedHints, setRevealedHints] = useState<Set<number>>(new Set());
+
+  const completed = activeIdx >= turns.length;
+  const activeTurn = !completed ? turns[activeIdx] : null;
+
+  // Auto-play the latest partner line whenever the visible history advances
+  useEffect(() => {
+    const lastPartnerIdx = activeIdx - 1;
+    if (lastPartnerIdx >= 0 && turns[lastPartnerIdx]?.speaker === 'partner') {
+      playAudio(turns[lastPartnerIdx].sentence.hanzi);
+    }
+  }, [activeIdx, turns]);
+
+  function toggleHint(i: number) {
+    setRevealedHints((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }
+
+  function advancePastPartners(fromIdx: number) {
+    let idx = fromIdx;
+    while (idx < turns.length && turns[idx].speaker === 'partner') {
+      idx++;
+    }
+    setActiveIdx(idx);
+    setPlaced([]);
+    setWrongMsg(null);
+  }
+
+  function checkTurn() {
+    if (!activeTurn || activeTurn.speaker !== 'user' || !activeTurn.tiles || !activeTurn.expectedOrder) return;
+    const attempt = placed.map((k) => activeTurn.tiles![k].pinyin);
+    const isRight =
+      attempt.length === activeTurn.expectedOrder.length &&
+      attempt.every((p, i) => p === activeTurn.expectedOrder![i]);
+
+    if (isRight) {
+      playAudio(activeTurn.sentence.hanzi);
+      advancePastPartners(activeIdx + 1);
+    } else {
+      setWrongMsg(activeTurn.sentence.text);
+      setPlaced([]);
+    }
+  }
+
+  const visibleTurns = turns.slice(0, activeIdx);
+
+  return (
+    <>
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
+        <div className="flex items-center gap-2 font-bold text-sm text-muted">
+          <span>💬 Conversation · {dialogue.title}</span>
+        </div>
+
+        {/* Chat thread */}
+        <div className="space-y-3">
+          {visibleTurns.map((t, i) => {
+            const isPartner = t.speaker === 'partner';
+            const showEn = revealedHints.has(i);
+            return (
+              <div
+                key={t.sentence.id}
+                className={`flex gap-2.5 animate-enter-up ${isPartner ? 'justify-start' : 'justify-end'}`}
+              >
+                {isPartner && (
+                  <div className="w-9 h-9 rounded-[10px] bg-subtle grid place-items-center text-lg flex-none mt-0.5">
+                    {dialogue.partnerEmoji}
+                  </div>
+                )}
+                <div
+                  style={
+                    isPartner
+                      ? { backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }
+                      : { backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }
+                  }
+                  className="max-w-[82%] rounded-xl border px-3.5 py-2.5 space-y-1 shadow-xs"
+                >
+                  {isPartner && <div className="text-[11px] font-bold text-muted">{dialogue.partnerName}</div>}
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-base break-words">{t.sentence.text}</span>
+                    <SpeakerButton hanzi={t.sentence.hanzi} small />
+                  </div>
+                  {isPartner ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleHint(i)}
+                      className="text-xs text-muted hover:underline cursor-pointer text-left"
+                    >
+                      {showEn ? t.sentence.english : 'Tap for English'}
+                    </button>
+                  ) : (
+                    <div className="text-xs text-muted">{t.sentence.english}</div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Active user turn */}
+        {activeTurn && activeTurn.speaker === 'user' && activeTurn.tiles && (
+          <div className="card-surface p-4 space-y-3 animate-enter-up">
+            <div className="text-xs font-bold uppercase tracking-wider text-accent">Your turn</div>
+            <div className="font-bold text-base">{activeTurn.cue || activeTurn.sentence.english}</div>
+
+            {wrongMsg && (
+              <div
+                style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+                className="rounded-[10px] border p-2.5 text-sm animate-shake"
+              >
+                <span className="font-bold text-accent">Try: </span>
+                <span className="font-semibold">{wrongMsg}</span>
+              </div>
+            )}
+
+            <div
+              style={{ borderColor: 'var(--border)' }}
+              className="min-h-[60px] flex flex-wrap gap-2 items-start py-2 border-b-2"
+            >
+              {placed.length === 0 ? (
+                <span className="text-sm text-muted self-center">Tap words in order</span>
+              ) : (
+                placed.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPlaced((prev) => prev.filter((k) => k !== key))}
+                    className="btn-secondary px-3.5 py-1.5 text-base cursor-pointer animate-tile-pop"
+                  >
+                    {activeTurn.tiles![key].pinyin}
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              {activeTurn.tiles.map((t, i) => {
+                const used = placed.includes(t.key);
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    disabled={used}
+                    onClick={() => {
+                      setWrongMsg(null);
+                      setPlaced((prev) => [...prev, t.key]);
+                    }}
+                    style={{ animationDelay: `${i * 25}ms` }}
+                    className={`btn-secondary px-3.5 py-1.5 text-base cursor-pointer animate-enter-up ${used ? 'invisible' : ''}`}
+                  >
+                    {t.pinyin}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {completed ? (
+        <FeedbackFooter ok title="Great conversation!" detail="You handled every turn." onNext={onNext} />
+      ) : (
+        <FooterButton label="Send reply" disabled={placed.length === 0} onClick={checkTurn} />
       )}
     </>
   );

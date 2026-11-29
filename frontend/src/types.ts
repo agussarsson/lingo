@@ -113,8 +113,24 @@ export interface WordTile {
   pinyin: string;
 }
 
+export interface DialogueTurnStep {
+  speaker: 'partner' | 'user';
+  cue?: string | null;
+  sentence: ResolvedSentence;
+  tiles?: WordTile[] | null;
+  expectedOrder?: string[] | null;
+}
+
+export interface DialogueData {
+  id: string;
+  partnerName: string;
+  partnerEmoji: string;
+  title: string;
+  turns: DialogueTurnStep[];
+}
+
 export interface SessionStep {
-  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'tone' | 'mcSentence' | 'match' | 'build';
+  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
   phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
   graded: boolean;
   srsKey?: string | null;
@@ -129,6 +145,7 @@ export interface SessionStep {
   pairs?: MatchPair[] | null;
   tiles?: WordTile[] | null;
   expectedOrder?: string[] | null;
+  dialogue?: DialogueData | null;
 }
 
 export interface SavedSessionDto {

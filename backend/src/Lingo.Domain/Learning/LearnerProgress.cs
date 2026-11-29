@@ -162,6 +162,17 @@ public sealed class LearnerProgress
             .ThenBy(r => r.WeakDueOn)
             .ToList();
 
+    /// <summary>
+    /// Least-recently-updated learned words (excluding active weak words) to blend as occasional memory refreshers.
+    /// </summary>
+    public List<ReviewItem> OlderRefreshWordItems(int max = 6) =>
+        _reviewItems
+            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal) && r.WeakLevel == 0)
+            .OrderBy(r => r.UpdatedAt)
+            .ThenBy(r => r.CorrectCount)
+            .Take(max)
+            .ToList();
+
     public void RecordMeaningSignals(
         IEnumerable<string> missedKeys,
         IEnumerable<string> succeededKeys,

@@ -118,7 +118,8 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
 
         var lesson = CurriculumCatalog.Lessons[idx];
         var dueWeakKeys = progress.DueWeakWordItems(clock.Today).Select(r => r.ItemKey).ToList();
-        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys);
+        var refreshKeys = progress.OlderRefreshWordItems().Select(r => r.ItemKey).ToList();
+        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys);
         return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps);
     }
 
