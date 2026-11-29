@@ -57,14 +57,16 @@ export function HomePage() {
 
       <div className="mb-5">
         <h1 className="text-2xl font-extrabold tracking-tight">Nǐ hǎo, {path.firstName}!</h1>
-        <p className="text-sm text-muted mt-0.5 flex flex-wrap items-center gap-2">
-          <span>{path.reviewedToday ? '✓ Daily review done today.' : 'Every day: review first, then learn something new.'}</span>
-          {path.weakWordCount > 0 && (
-            <span className="badge-personal inline-block px-2 py-0.5 rounded-md font-semibold text-xs">
-              🎯 {path.weakWordCount} weak word{path.weakWordCount > 1 ? 's' : ''} queued for warmup
-            </span>
-          )}
-        </p>
+        {(path.reviewedToday || path.weakWordCount > 0) && (
+          <p className="text-sm text-muted mt-1 flex flex-wrap items-center gap-2">
+            {path.reviewedToday && <span>✓ Review done today</span>}
+            {path.weakWordCount > 0 && (
+              <span className="badge-personal inline-block px-2 py-0.5 rounded-md font-semibold text-xs">
+                🎯 {path.weakWordCount} weak word{path.weakWordCount > 1 ? 's' : ''}
+              </span>
+            )}
+          </p>
+        )}
       </div>
 
       {/* Today Banner */}
@@ -97,7 +99,7 @@ export function HomePage() {
           <div className="text-3xl">🏆</div>
           <div className="flex-1">
             <h3 className="font-bold">Block 1 complete!</h3>
-            <p className="text-sm text-muted">More blocks are on the way. Keep your daily review streak going!</p>
+            <p className="text-sm text-muted">More blocks coming soon.</p>
           </div>
           <Link to="/intro" className="btn-secondary px-4 py-2.5 text-sm">
             Your intro
@@ -109,7 +111,7 @@ export function HomePage() {
           <div className="flex-1">
             <h3 className="font-bold">Daily goal reached</h3>
             <p className="text-sm text-muted">
-              Come back tomorrow for your review and &ldquo;{path.nextLessonTitle}&rdquo;, or keep going now.
+              Next up: &ldquo;{path.nextLessonTitle}&rdquo;
             </p>
           </div>
           <button
@@ -129,7 +131,7 @@ export function HomePage() {
             </h3>
             <p className="text-sm text-muted">
               {nextNode?.hasPausedSession && nextNode.pausedStep != null && nextNode.pausedTotal != null
-                ? `Step ${nextNode.pausedStep + 1} of ${nextNode.pausedTotal} saved`
+                ? `Step ${nextNode.pausedStep + 1} of ${nextNode.pausedTotal}`
                 : `${KIND_LABEL[path.nextLessonKind ?? ''] ?? ''} · lesson ${path.lessonsToday + 1} of ${path.dailyGoal} today`}
             </p>
           </div>
@@ -231,7 +233,7 @@ export function HomePage() {
                                 }
                                 navigate(`/lesson/${lesson.id}`);
                               }}
-                              className="btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
+                              className="btn-primary px-3.5 py-2 text-xs cursor-pointer"
                             >
                               Resume
                             </button>
@@ -244,7 +246,7 @@ export function HomePage() {
                                 }
                                 restartLesson(lesson.id);
                               }}
-                              className="btn-secondary px-3 py-1.5 text-xs cursor-pointer"
+                              className="btn-secondary px-3 py-2 text-xs cursor-pointer"
                             >
                               Restart
                             </button>

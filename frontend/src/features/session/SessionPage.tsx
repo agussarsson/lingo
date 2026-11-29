@@ -403,13 +403,13 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
   return (
     <div className="max-w-xl mx-auto min-h-dvh flex flex-col">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-1">
+      <header className="flex items-center gap-3 px-4 pt-4 pb-2">
         <button
           type="button"
-          title="Save progress & pause"
+          title="Pause lesson"
           aria-label="Pause lesson"
           onClick={handlePause}
-          className="btn-secondary px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1"
+          className="btn-secondary px-3.5 py-2 text-xs cursor-pointer flex items-center gap-1"
         >
           ⏸ Pause
         </button>
@@ -432,9 +432,8 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           {PHASE_LABEL[step.phase] ?? step.phase}
         </span>
       </header>
-      <div className="px-4 text-xs font-semibold text-muted flex items-center justify-between">
-        <span>{session?.title}</span>
-        <span className="text-[11px] font-normal">Progress auto-saves</span>
+      <div className="px-4 pt-2 pb-1 text-base font-bold tracking-tight">
+        {session?.title}
       </div>
 
       <StepRenderer
@@ -485,7 +484,7 @@ function StepRenderer({
           <div className="card-surface p-6 space-y-4 animate-enter-up">
             {item.personal ? <PersonalBadge /> : <span className="badge-muted inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-md">New word</span>}
             <div className="flex items-center gap-3 flex-wrap animate-enter-up" style={{ animationDelay: '50ms' }}>
-              <span className="text-4xl font-bold tracking-tight">{item.pinyin}</span>
+              <span className="text-3xl sm:text-4xl font-bold tracking-tight break-words">{item.pinyin}</span>
               <SpeakerButton hanzi={item.hanzi} />
             </div>
             {tones.length > 0 && (
@@ -561,7 +560,10 @@ function StepRenderer({
 
 function FooterButton({ label, onClick, disabled = false }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <footer className="sticky bottom-0 p-4 border-t-2" style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}>
+    <footer
+      className="sticky bottom-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t-2"
+      style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+    >
       <button type="button" disabled={disabled} onClick={onClick} className="btn-primary w-full py-3.5 cursor-pointer">
         {label}
       </button>
@@ -587,7 +589,7 @@ function FeedbackFooter({
           ? { backgroundColor: 'var(--jade-soft)', borderColor: 'var(--jade-border)' }
           : { backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }
       }
-      className="sticky bottom-0 p-4 border-t-2 flex items-center gap-3 animate-slide-up"
+      className="sticky bottom-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t-2 flex items-center gap-3 animate-slide-up"
     >
       <div className="flex-1 min-w-0">
         <strong className={ok ? 'text-jade' : 'text-accent'}>
@@ -650,10 +652,10 @@ function ChoiceStep({
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          {step.type === 'mcMeaning' && <span className="text-4xl font-bold">{step.item?.pinyin}</span>}
-          {step.type === 'mcSentence' && <span className="text-2xl font-bold">{step.sentence?.text}</span>}
+          {step.type === 'mcMeaning' && <span className="text-3xl sm:text-4xl font-bold break-words">{step.item?.pinyin}</span>}
+          {step.type === 'mcSentence' && <span className="text-xl sm:text-2xl font-bold break-words">{step.sentence?.text}</span>}
           {(step.type === 'mcPinyin' || step.type === 'tone') && (
-            <span className="text-2xl font-bold">&ldquo;{step.item?.english}&rdquo;</span>
+            <span className="text-xl sm:text-2xl font-bold break-words">&ldquo;{step.item?.english}&rdquo;</span>
           )}
           {audio && <SpeakerButton hanzi={audio} />}
         </div>
@@ -800,9 +802,9 @@ function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }
       ) : (
         <footer
           style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-          className="sticky bottom-0 p-4 border-t-2 text-center text-sm text-muted"
+          className="sticky bottom-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t-2 text-center text-sm text-muted"
         >
-          Tap a pinyin word, then its meaning.
+          Match each word to its meaning.
         </footer>
       )}
     </>
@@ -851,7 +853,7 @@ function BuildStep({
           className="min-h-[76px] flex flex-wrap gap-2 items-start py-3 border-b-2"
         >
           {placed.length === 0 ? (
-            <span className="text-sm text-muted self-center">Tap the words below in the right order</span>
+            <span className="text-sm text-muted self-center">Tap words in order</span>
           ) : (
             placed.map((key) => (
               <button

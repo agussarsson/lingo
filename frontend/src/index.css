@@ -65,6 +65,8 @@ body {
   background-color: var(--bg);
   color: var(--ink);
   font-family: "Plus Jakarta Sans", "Noto Sans", system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -118,6 +120,7 @@ body {
 
 .input-field {
   width: 100%;
+  font-size: 16px;
   background: var(--surface);
   color: var(--ink);
   border: 2px solid var(--border);

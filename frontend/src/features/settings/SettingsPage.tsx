@@ -76,10 +76,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
       <TopBar back="/" title="Settings" />
 
       <section className="card-surface p-6 space-y-3">
-        <div>
-          <h2 className="text-lg font-bold">Appearance</h2>
-          <p className="text-sm text-muted">Choose light or dark mode, or follow your device.</p>
-        </div>
+        <h2 className="text-lg font-bold">Appearance</h2>
         <div className="grid grid-cols-3 gap-2">
           {THEMES.map((t) => (
             <button
@@ -97,7 +94,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
       <section className="card-surface p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold">About you</h2>
-          <p className="text-sm text-muted">Lessons are built from these answers. Change them any time.</p>
+          <p className="text-sm text-muted">Used to personalize your lessons.</p>
         </div>
 
         <div>
