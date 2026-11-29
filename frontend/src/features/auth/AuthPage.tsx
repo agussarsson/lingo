@@ -32,16 +32,16 @@ export function AuthPage() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 pt-[8vh] pb-12">
+    <div className="max-w-lg mx-auto px-4 pt-[8vh] pb-12 animate-enter-up">
       <div className="text-center mb-6">
-        <div className="text-5xl mb-1">🧱</div>
+        <div className="text-5xl mb-1 animate-celebrate">🧱</div>
         <h1 className="text-3xl font-extrabold text-[#d64545] tracking-tight">Pīnyīn Path</h1>
         <p className="text-[#6b6f76] max-w-sm mx-auto mt-1">
           Learn Mandarin one building block at a time — starting with words about you.
         </p>
       </div>
 
-      <form onSubmit={onSubmit} className="bg-white rounded-2xl shadow-sm border border-[#e7e1d8] p-6 space-y-4">
+      <form onSubmit={onSubmit} className="card-surface p-6 space-y-4">
         <h2 className="text-xl font-bold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
 
         <div>
@@ -56,7 +56,7 @@ export function AuthPage() {
             spellCheck={false}
             maxLength={32}
             required
-            className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none"
+            className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none transition-colors"
           />
         </div>
 
@@ -70,18 +70,14 @@ export function AuthPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             maxLength={200}
             required
-            className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none"
+            className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none transition-colors"
           />
           {mode === 'register' && <p className="text-xs text-[#6b6f76] mt-1">At least 8 characters.</p>}
         </div>
 
         {error && <p role="alert" className="text-sm font-semibold text-[#d64545]">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full py-3.5 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] active:translate-y-0.5 disabled:opacity-50 cursor-pointer transition"
-        >
+        <button type="submit" disabled={submitting} className="btn-primary w-full py-3.5 cursor-pointer">
           {submitting ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
         </button>
 

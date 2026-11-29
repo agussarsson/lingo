@@ -12,7 +12,7 @@ export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?:
         e.stopPropagation();
         playAudio(hanzi);
       }}
-      className={`inline-grid place-items-center rounded-full bg-blue-50 hover:bg-blue-100 active:scale-95 transition cursor-pointer flex-none ${
+      className={`inline-grid place-items-center rounded-[10px] bg-blue-50 hover:bg-blue-100 border border-blue-200/70 hover:-translate-y-0.5 active:translate-y-0 transition cursor-pointer flex-none ${
         small ? 'w-9 h-9 text-base' : 'w-11 h-11 text-xl'
       }`}
     >
@@ -23,7 +23,7 @@ export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?:
 
 export function PersonalBadge() {
   return (
-    <span className="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md bg-amber-100/90 text-amber-900 border border-amber-200/80">
       ⭐ About you
     </span>
   );
@@ -36,7 +36,7 @@ export function TopBar({ back, title, right }: { back?: string; title?: string; 
         <Link
           to={back}
           aria-label="Back"
-          className="w-10 h-10 rounded-xl grid place-items-center text-xl hover:bg-black/5 transition"
+          className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:bg-black/5 transition"
         >
           ←
         </Link>

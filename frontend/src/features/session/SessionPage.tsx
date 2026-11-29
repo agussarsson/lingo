@@ -320,30 +320,22 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
     const pct = Math.round(lessonOutcome.score * 100);
     if (!lessonOutcome.passed) {
       return (
-        <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-4">
-          <div className="bg-white rounded-2xl border border-[#e7e1d8] p-8 space-y-3">
-            <div className="text-5xl">💪</div>
+        <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-3 animate-enter-up">
+          <div className="card-surface p-8 space-y-3">
+            <div className="text-5xl animate-celebrate">💪</div>
             <h2 className="text-2xl font-extrabold">Almost there!</h2>
             <p className="text-[#6b6f76]">You scored {pct}%. You need 80% to pass.</p>
           </div>
-          <button
-            type="button"
-            onClick={() => load(true, true)}
-            className="w-full py-3.5 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
-          >
+          <button type="button" onClick={() => load(true, true)} className="btn-primary w-full py-3.5 cursor-pointer">
             Retry the test
           </button>
-          <button
-            type="button"
-            onClick={() => load(false, true)}
-            className="w-full py-3.5 rounded-xl border-2 border-[#e7e1d8] bg-white font-semibold cursor-pointer"
-          >
+          <button type="button" onClick={() => load(false, true)} className="btn-secondary w-full py-3.5 cursor-pointer">
             Redo the whole lesson
           </button>
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="w-full py-3 rounded-xl text-[#6b6f76] font-semibold cursor-pointer"
+            className="w-full py-3 rounded-[10px] text-[#6b6f76] font-semibold hover:bg-black/5 cursor-pointer transition"
           >
             Back to path
           </button>
@@ -352,9 +344,9 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
     }
 
     return (
-      <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-4">
-        <div className="bg-white rounded-2xl border border-[#e7e1d8] p-8 space-y-3">
-          <div className="text-5xl">{lessonOutcome.isIntroSummary ? '🏆' : '🎉'}</div>
+      <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-3 animate-enter-up">
+        <div className="card-surface p-8 space-y-3">
+          <div className="text-5xl animate-celebrate">{lessonOutcome.isIntroSummary ? '🏆' : '🎉'}</div>
           <h2 className="text-2xl font-extrabold">
             {lessonOutcome.isIntroSummary ? 'Block 1 complete!' : 'Lesson complete!'}
           </h2>
@@ -364,10 +356,11 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           </p>
           {lessonOutcome.newWords.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 pt-3">
-              {lessonOutcome.newWords.map((w) => (
+              {lessonOutcome.newWords.map((w, i) => (
                 <div
                   key={w.id}
-                  className={`px-3 py-2 rounded-xl text-center ${w.personal ? 'bg-amber-50' : 'bg-[#f7f3ec]'}`}
+                  style={{ animationDelay: `${i * 45}ms` }}
+                  className={`px-3 py-2 rounded-[10px] text-center animate-enter-up ${w.personal ? 'bg-amber-50 border border-amber-200/70' : 'bg-[#f7f3ec]'}`}
                 >
                   <div className="font-bold text-sm">{w.pinyin}</div>
                   <div className="text-xs text-[#6b6f76]">{w.english}</div>
@@ -377,22 +370,14 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           )}
         </div>
         {lessonOutcome.isIntroSummary && (
-          <button
-            type="button"
-            onClick={() => navigate('/intro')}
-            className="w-full py-3.5 rounded-xl bg-[#d64545] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
-          >
+          <button type="button" onClick={() => navigate('/intro')} className="btn-primary w-full py-3.5 cursor-pointer">
             Hear your self-introduction
           </button>
         )}
         <button
           type="button"
           onClick={() => navigate('/')}
-          className={`w-full py-3.5 rounded-xl font-bold cursor-pointer ${
-            lessonOutcome.isIntroSummary
-              ? 'border-2 border-[#e7e1d8] bg-white'
-              : 'bg-[#d64545] text-white shadow-[0_3px_0_#b83232]'
-          }`}
+          className={`w-full py-3.5 cursor-pointer ${lessonOutcome.isIntroSummary ? 'btn-secondary' : 'btn-primary'}`}
         >
           Continue
         </button>
@@ -403,9 +388,9 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   if (reviewOutcome) {
     const pct = reviewOutcome.totalCount ? Math.round((reviewOutcome.correctCount / reviewOutcome.totalCount) * 100) : 100;
     return (
-      <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-4">
-        <div className="bg-white rounded-2xl border border-[#e7e1d8] p-8 space-y-3">
-          <div className="text-5xl">{pct >= 80 ? '🌟' : '🔁'}</div>
+      <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-4 animate-enter-up">
+        <div className="card-surface p-8 space-y-3">
+          <div className="text-5xl animate-celebrate">{pct >= 80 ? '🌟' : '🔁'}</div>
           <h2 className="text-2xl font-extrabold">Review done!</h2>
           <p className="text-[#6b6f76]">
             {reviewOutcome.correctCount} of {reviewOutcome.totalCount} right first time ({pct}%) · +{reviewOutcome.xpEarned} XP
@@ -414,11 +399,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             {pct >= 80 ? 'Your memory is getting stronger.' : 'The ones you missed will come back sooner.'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="w-full py-3.5 rounded-xl bg-[#d64545] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
-        >
+        <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3.5 cursor-pointer">
           Continue
         </button>
       </div>
@@ -436,7 +417,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           title="Save progress & pause"
           aria-label="Pause lesson"
           onClick={handlePause}
-          className="px-3 py-1.5 rounded-xl border border-[#e7e1d8] bg-white hover:bg-neutral-50 text-xs font-bold text-[#4a4d52] cursor-pointer flex items-center gap-1"
+          className="btn-secondary px-3 py-1.5 text-xs cursor-pointer flex items-center gap-1"
         >
           ⏸ Pause
         </button>
@@ -444,7 +425,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           <div className="h-full bg-emerald-600 rounded-full transition-all duration-300" style={{ width: `${progressPct}%` }} />
         </div>
         <span
-          className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+          className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-md ${
             step.phase === 'test'
               ? 'bg-[#fdecec] text-[#b83232]'
               : step.phase === 'review' || step.phase === 'warmup'
@@ -488,8 +469,8 @@ function StepRenderer({
     return (
       <>
         <main className="flex-1 p-4 flex items-center">
-          <div className="w-full bg-white rounded-2xl border border-[#e7e1d8] p-10 text-center space-y-3">
-            <div className="text-5xl">{step.emoji}</div>
+          <div className="w-full card-surface p-10 text-center space-y-3 animate-enter-up">
+            <div className="text-5xl animate-celebrate">{step.emoji}</div>
             <h2 className="text-2xl font-extrabold">{step.title}</h2>
             <p className="text-[#6b6f76]">{step.text}</p>
           </div>
@@ -505,14 +486,14 @@ function StepRenderer({
     return (
       <>
         <main className="flex-1 p-4">
-          <div className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-4">
-            {item.personal ? <PersonalBadge /> : <span className="inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-[#f1ede7] text-[#6b6f76]">New word</span>}
-            <div className="flex items-center gap-3 flex-wrap">
+          <div className="card-surface p-6 space-y-4 animate-enter-up">
+            {item.personal ? <PersonalBadge /> : <span className="inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-md bg-[#f1ede7] text-[#6b6f76]">New word</span>}
+            <div className="flex items-center gap-3 flex-wrap animate-enter-up" style={{ animationDelay: '50ms' }}>
               <span className="text-4xl font-bold tracking-tight">{item.pinyin}</span>
               <SpeakerButton hanzi={item.hanzi} />
             </div>
             {tones.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5 animate-enter-up" style={{ animationDelay: '90ms' }}>
                 {tones.map((t, i) => (
                   <span key={i} className={`text-xs font-bold px-2 py-0.5 rounded-md ${TONE_STYLES[t]}`}>
                     {TONE_LABELS[t]}
@@ -520,11 +501,13 @@ function StepRenderer({
                 ))}
               </div>
             )}
-            <div className="text-xl font-medium">
+            <div className="text-xl font-medium animate-enter-up" style={{ animationDelay: '130ms' }}>
               {item.emoji ? `${item.emoji} ` : ''}{item.english}
             </div>
             {item.note && (
-              <p className="text-sm bg-[#f7f3ec] rounded-xl p-3 text-[#4a4d52]">💡 {item.note}</p>
+              <p className="text-sm bg-[#f7f3ec] rounded-[10px] p-3 text-[#4a4d52] animate-enter-up" style={{ animationDelay: '170ms' }}>
+                💡 {item.note}
+              </p>
             )}
           </div>
         </main>
@@ -538,23 +521,27 @@ function StepRenderer({
     return (
       <>
         <main className="flex-1 p-4">
-          <div className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-4">
-            {s.personal ? <PersonalBadge /> : <span className="inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-[#f1ede7] text-[#6b6f76]">New phrase</span>}
-            <div className="flex items-center gap-3 flex-wrap">
+          <div className="card-surface p-6 space-y-4 animate-enter-up">
+            {s.personal ? <PersonalBadge /> : <span className="inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-md bg-[#f1ede7] text-[#6b6f76]">New phrase</span>}
+            <div className="flex items-center gap-3 flex-wrap animate-enter-up" style={{ animationDelay: '50ms' }}>
               <span className="text-2xl font-bold">{s.text}</span>
               <SpeakerButton hanzi={s.hanzi} />
             </div>
-            <div className="text-xl">{s.english}</div>
+            <div className="text-xl animate-enter-up" style={{ animationDelay: '90ms' }}>{s.english}</div>
             <div className="flex flex-wrap gap-2 pt-1">
               {s.words.map((w, i) => (
-                <div key={i} className={`px-3 py-2 rounded-xl text-center ${w.personal ? 'bg-amber-50' : 'bg-[#f7f3ec]'}`}>
+                <div
+                  key={i}
+                  style={{ animationDelay: `${110 + i * 40}ms` }}
+                  className={`px-3 py-2 rounded-[10px] text-center animate-enter-up ${w.personal ? 'bg-amber-50 border border-amber-200/70' : 'bg-[#f7f3ec]'}`}
+                >
                   <div className="font-bold text-sm">{w.pinyin}</div>
                   <div className="text-xs text-[#6b6f76]">{w.english}</div>
                 </div>
               ))}
             </div>
             {s.literal && (
-              <p className="text-sm bg-[#f7f3ec] rounded-xl p-3 text-[#4a4d52]">
+              <p className="text-sm bg-[#f7f3ec] rounded-[10px] p-3 text-[#4a4d52]">
                 Word by word: <em>{s.literal}</em>
               </p>
             )}
@@ -579,12 +566,7 @@ function StepRenderer({
 function FooterButton({ label, onClick, disabled = false }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <footer className="sticky bottom-0 p-4 bg-[#faf6f0] border-t-2 border-[#e7e1d8]">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        className="w-full py-3.5 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] disabled:opacity-45 cursor-pointer transition"
-      >
+      <button type="button" disabled={disabled} onClick={onClick} className="btn-primary w-full py-3.5 cursor-pointer">
         {label}
       </button>
     </footer>
@@ -604,7 +586,7 @@ function FeedbackFooter({
 }) {
   return (
     <footer
-      className={`sticky bottom-0 p-4 border-t-2 flex items-center gap-3 ${
+      className={`sticky bottom-0 p-4 border-t-2 flex items-center gap-3 animate-slide-up ${
         ok ? 'bg-emerald-50 border-emerald-200' : 'bg-[#fdecec] border-rose-200'
       }`}
     >
@@ -614,11 +596,7 @@ function FeedbackFooter({
         </strong>
         {detail && <div className="text-sm mt-0.5">{detail}</div>}
       </div>
-      <button
-        type="button"
-        onClick={onNext}
-        className="px-6 py-3 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
-      >
+      <button type="button" onClick={onNext} className="btn-primary px-6 py-3 cursor-pointer">
         Continue
       </button>
     </footer>
@@ -666,7 +644,7 @@ function ChoiceStep({
 
   return (
     <>
-      <main className="flex-1 p-4 space-y-4">
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
         <div className="flex items-center gap-2 font-bold text-sm text-[#6b6f76]">
           <span>{label}</span>
           {personal && <PersonalBadge />}
@@ -692,7 +670,8 @@ function ChoiceStep({
                 type="button"
                 disabled={checked}
                 onClick={() => setSelected(opt)}
-                className={`w-full flex items-center gap-3 p-4 rounded-xl border-2 text-left transition cursor-pointer disabled:cursor-default ${
+                style={{ animationDelay: `${i * 40}ms` }}
+                className={`w-full flex items-center gap-3 p-4 rounded-[10px] border-2 text-left transition cursor-pointer disabled:cursor-default animate-enter-up ${
                   isPinyinOpt ? 'text-xl font-semibold' : 'text-base'
                 } ${
                   isCorrect
@@ -700,11 +679,11 @@ function ChoiceStep({
                     : isWrong
                     ? 'border-[#d64545] bg-[#fdecec] animate-shake'
                     : isSel
-                    ? 'border-blue-600 bg-blue-50'
-                    : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
+                    ? 'border-blue-600 bg-blue-50 -translate-y-0.5 shadow-sm'
+                    : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8] hover:-translate-y-0.5'
                 }`}
               >
-                <span className="w-7 h-7 rounded-lg border-2 border-[#e7e1d8] grid place-items-center text-xs font-bold text-[#6b6f76] flex-none">
+                <span className="w-7 h-7 rounded-[7px] border-2 border-[#e7e1d8] grid place-items-center text-xs font-bold text-[#6b6f76] flex-none">
                   {i + 1}
                 </span>
                 <span>{opt}</span>
@@ -768,23 +747,24 @@ function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }
 
   return (
     <>
-      <main className="flex-1 p-4 space-y-4">
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
         <div className="font-bold text-sm text-[#6b6f76]">Match the pairs</div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2.5">
-            {leftList.map((p) => (
+            {leftList.map((p, i) => (
               <button
                 key={p.id}
                 type="button"
                 disabled={matched.has(p.id)}
                 onClick={() => pick('p', p)}
-                className={`w-full min-h-[58px] p-3 rounded-xl border-2 text-lg font-semibold cursor-pointer transition ${
+                style={{ animationDelay: `${i * 35}ms` }}
+                className={`w-full min-h-[58px] p-3 rounded-[10px] border-2 text-lg font-semibold cursor-pointer transition animate-enter-up ${
                   matched.has(p.id)
                     ? 'opacity-35 border-emerald-500 bg-emerald-50 cursor-default'
                     : wrongIds.has(p.id)
                     ? 'border-[#d64545] bg-[#fdecec] animate-shake'
                     : left?.id === p.id
-                    ? 'border-blue-600 bg-blue-50'
+                    ? 'border-blue-600 bg-blue-50 -translate-y-0.5'
                     : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                 }`}
               >
@@ -793,19 +773,20 @@ function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }
             ))}
           </div>
           <div className="space-y-2.5">
-            {rightList.map((p) => (
+            {rightList.map((p, i) => (
               <button
                 key={p.id}
                 type="button"
                 disabled={matched.has(p.id)}
                 onClick={() => pick('en', p)}
-                className={`w-full min-h-[58px] p-3 rounded-xl border-2 text-sm font-medium cursor-pointer transition ${
+                style={{ animationDelay: `${i * 35}ms` }}
+                className={`w-full min-h-[58px] p-3 rounded-[10px] border-2 text-sm font-medium cursor-pointer transition animate-enter-up ${
                   matched.has(p.id)
                     ? 'opacity-35 border-emerald-500 bg-emerald-50 cursor-default'
                     : wrongIds.has(p.id)
                     ? 'border-[#d64545] bg-[#fdecec] animate-shake'
                     : right?.id === p.id
-                    ? 'border-blue-600 bg-blue-50'
+                    ? 'border-blue-600 bg-blue-50 -translate-y-0.5'
                     : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                 }`}
               >
@@ -860,7 +841,7 @@ function BuildStep({
 
   return (
     <>
-      <main className="flex-1 p-4 space-y-5">
+      <main className="flex-1 p-4 space-y-5 animate-enter-up">
         <div className="flex items-center gap-2 font-bold text-sm text-[#6b6f76]">
           <span>Build this sentence</span>
           {s.personal && <PersonalBadge />}
@@ -882,7 +863,7 @@ function BuildStep({
                 type="button"
                 disabled={checked}
                 onClick={() => setPlaced((prev) => prev.filter((k) => k !== key))}
-                className="px-4 py-2 rounded-xl border-2 border-[#e7e1d8] bg-white text-lg font-semibold shadow-sm cursor-pointer disabled:cursor-default"
+                className="btn-secondary px-4 py-2 text-lg cursor-pointer disabled:cursor-default animate-tile-pop"
               >
                 {tiles[key].pinyin}
               </button>
@@ -891,7 +872,7 @@ function BuildStep({
         </div>
 
         <div className="flex flex-wrap justify-center gap-2 pt-2">
-          {tiles.map((t) => {
+          {tiles.map((t, i) => {
             const used = placed.includes(t.key);
             return (
               <button
@@ -899,9 +880,8 @@ function BuildStep({
                 type="button"
                 disabled={checked || used}
                 onClick={() => setPlaced((prev) => [...prev, t.key])}
-                className={`px-4 py-2 rounded-xl border-2 border-[#e7e1d8] bg-white text-lg font-semibold shadow-sm hover:border-[#cfc6b8] cursor-pointer transition ${
-                  used ? 'invisible' : ''
-                }`}
+                style={{ animationDelay: `${i * 30}ms` }}
+                className={`btn-secondary px-4 py-2 text-lg cursor-pointer animate-enter-up ${used ? 'invisible' : ''}`}
               >
                 {t.pinyin}
               </button>

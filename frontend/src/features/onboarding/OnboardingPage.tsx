@@ -98,17 +98,17 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
         {Array.from({ length: totalSteps }).map((_, i) => (
           <span
             key={i}
-            className={`h-2 rounded-full transition-all ${
-              i === step ? 'w-6 bg-[#d64545]' : i < step ? 'w-2 bg-[#e9a5a5]' : 'w-2 bg-[#e7e1d8]'
+            className={`h-2 rounded-full transition-all duration-300 ${
+              i === step ? 'w-7 bg-[#d64545]' : i < step ? 'w-2 bg-[#e9a5a5]' : 'w-2 bg-[#e7e1d8]'
             }`}
           />
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-[#e7e1d8] p-6">
+      <div key={step} className="card-surface p-6 animate-enter-up">
         {step === 0 && (
           <div className="text-center space-y-3 py-4">
-            <div className="text-5xl">👋</div>
+            <div className="text-5xl animate-celebrate">👋</div>
             <h2 className="text-2xl font-extrabold">Nǐ hǎo!</h2>
             <p className="text-[#4a4d52]">Before we start, a few quick questions about you.</p>
             <p className="text-sm text-[#6b6f76]">
@@ -129,7 +129,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
               placeholder="e.g. Arvid"
               maxLength={30}
               autoFocus
-              className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none"
+              className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
             />
           </div>
         )}
@@ -148,7 +148,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                 onChange={(e) => setBirthday(e.target.value)}
                 min="1900-01-01"
                 max={new Date().toISOString().slice(0, 10)}
-                className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none"
+                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
               />
               <p className="text-xs text-[#6b6f76] mt-1">Used later in Numbers to say your age and birthday.</p>
             </div>
@@ -160,9 +160,9 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                     key={g.code}
                     type="button"
                     onClick={() => setGender(g.code)}
-                    className={`px-4 py-2 rounded-full border-2 font-medium text-sm cursor-pointer transition ${
+                    className={`px-4 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
                       gender === g.code
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
                         : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                     }`}
                   >
@@ -185,7 +185,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
               <select
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
-                className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none bg-white"
+                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none bg-white"
               >
                 <option value="">Choose a country…</option>
                 {options?.countries.map((c) => (
@@ -201,7 +201,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Stockholm"
                 maxLength={40}
-                className="w-full px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] focus:border-blue-500 focus:outline-none"
+                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
               />
             </div>
           </div>
@@ -219,9 +219,9 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                   key={o.code}
                   type="button"
                   onClick={() => setOccupationCode(o.code)}
-                  className={`px-4 py-2 rounded-full border-2 font-medium text-sm cursor-pointer transition ${
+                  className={`px-3.5 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
                     occupationCode === o.code
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
                       : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                   }`}
                 >
@@ -246,9 +246,9 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                     key={h.code}
                     type="button"
                     onClick={() => toggleHobby(h.code)}
-                    className={`px-3.5 py-2 rounded-full border-2 font-medium text-sm cursor-pointer transition ${
+                    className={`px-3.5 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
                       active
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
                         : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                     }`}
                   >
@@ -272,9 +272,9 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                   key={g.value}
                   type="button"
                   onClick={() => setDailyGoal(g.value)}
-                  className={`p-3.5 rounded-xl border-2 font-semibold text-left cursor-pointer transition ${
+                  className={`p-3.5 rounded-[10px] border-2 font-semibold text-left cursor-pointer transition ${
                     dailyGoal === g.value
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
                       : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                   }`}
                 >
@@ -293,7 +293,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <button
             type="button"
             onClick={() => { setError(''); setStep((s) => s - 1); }}
-            className="px-5 py-3.5 rounded-xl border-2 border-[#e7e1d8] bg-white font-semibold hover:bg-neutral-50 cursor-pointer"
+            className="btn-secondary px-5 py-3.5 cursor-pointer"
           >
             Back
           </button>
@@ -302,7 +302,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           type="button"
           disabled={saving}
           onClick={next}
-          className="flex-1 py-3.5 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] active:translate-y-0.5 disabled:opacity-50 cursor-pointer transition"
+          className="btn-primary flex-1 py-3.5 cursor-pointer"
         >
           {saving ? 'Saving…' : step === 0 ? "Let's begin" : step === totalSteps - 1 ? 'Start learning' : 'Next'}
         </button>

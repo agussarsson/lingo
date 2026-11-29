@@ -59,10 +59,10 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   }
 
   return (
-    <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5">
+    <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
       <TopBar back="/" title="Settings" />
 
-      <section className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-4">
+      <section className="card-surface p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold">About you</h2>
           <p className="text-sm text-[#6b6f76]">Lessons are built from these answers. Change them any time.</p>
@@ -71,19 +71,19 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         <div>
           <label className="block font-semibold text-sm mb-1">First name</label>
           <input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={30}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8]" />
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Birthday</label>
           <input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8]" />
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Gender</label>
           <select value={gender} onChange={(e) => setGender(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8] bg-white">
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
             <option value="female">Female</option>
             <option value="male">Male</option>
             <option value="other">Other</option>
@@ -94,7 +94,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         <div>
           <label className="block font-semibold text-sm mb-1">Country</label>
           <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8] bg-white">
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
             {options?.countries.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </select>
         </div>
@@ -102,13 +102,13 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         <div>
           <label className="block font-semibold text-sm mb-1">City (optional)</label>
           <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={40}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8]" />
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Occupation</label>
           <select value={occupationCode} onChange={(e) => setOccupationCode(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8] bg-white">
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
             {options?.occupations.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
         </div>
@@ -123,8 +123,8 @@ export function SettingsPage({ me }: { me: MeResponse }) {
                   key={h.code}
                   type="button"
                   onClick={() => toggleHobby(h.code)}
-                  className={`px-3 py-1.5 rounded-full border-2 text-sm cursor-pointer ${
-                    active ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-[#e7e1d8] bg-white'
+                  className={`px-3 py-1.5 rounded-[10px] border-2 text-sm cursor-pointer transition ${
+                    active ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]' : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
                   }`}
                 >
                   {h.emoji} {h.label}
@@ -137,7 +137,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         <div>
           <label className="block font-semibold text-sm mb-1">Daily goal</label>
           <select value={dailyGoal} onChange={(e) => setDailyGoal(Number(e.target.value))}
-            className="w-full px-3.5 py-2.5 rounded-xl border-2 border-[#e7e1d8] bg-white">
+            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
             <option value={1}>1 lesson a day</option>
             <option value={2}>2 lessons a day</option>
             <option value={3}>3 lessons a day</option>
@@ -146,17 +146,12 @@ export function SettingsPage({ me }: { me: MeResponse }) {
 
         {error && <p className="text-sm font-semibold text-[#d64545]">{error}</p>}
 
-        <button
-          type="button"
-          disabled={saving}
-          onClick={save}
-          className="w-full py-3.5 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
-        >
+        <button type="button" disabled={saving} onClick={save} className="btn-primary w-full py-3.5 cursor-pointer">
           {saving ? 'Saving…' : 'Save changes'}
         </button>
       </section>
 
-      <section className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-3">
+      <section className="card-surface p-6 space-y-3">
         <h2 className="text-lg font-bold">Account</h2>
         <p className="text-sm text-[#6b6f76]">
           Logged in as <strong className="text-[#1f2328]">{me.username}</strong>.
@@ -168,13 +163,13 @@ export function SettingsPage({ me }: { me: MeResponse }) {
             qc.clear();
             navigate('/login', { replace: true });
           }}
-          className="w-full py-3 rounded-xl border-2 border-[#e7e1d8] font-semibold hover:bg-neutral-50 cursor-pointer"
+          className="btn-secondary w-full py-3 cursor-pointer"
         >
           Log out
         </button>
       </section>
 
-      <section className="bg-white rounded-2xl border border-rose-200 p-6 space-y-3">
+      <section className="card-surface p-6 space-y-3 border-rose-200">
         <h2 className="text-lg font-bold">Start over</h2>
         <p className="text-sm text-[#6b6f76]">Erase all lesson progress, reviews, streak and XP. Your profile stays.</p>
         <button
@@ -185,7 +180,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
             await qc.invalidateQueries({ queryKey: ['path'] });
             navigate('/');
           }}
-          className="w-full py-3 rounded-xl border-2 border-[#d64545] text-[#d64545] font-semibold hover:bg-[#fdecec] cursor-pointer"
+          className="w-full py-3 rounded-[10px] border-2 border-[#d64545] text-[#d64545] font-semibold hover:bg-[#fdecec] cursor-pointer transition"
         >
           Reset progress
         </button>

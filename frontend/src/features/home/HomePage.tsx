@@ -34,20 +34,20 @@ export function HomePage() {
   }
 
   return (
-    <div className="max-w-xl mx-auto px-4 pt-3 pb-16">
+    <div className="max-w-xl mx-auto px-4 pt-3 pb-16 animate-enter-up">
       <TopBar
         right={
           <div className="flex items-center gap-2">
-            <span title="Day streak" className="px-3 py-1 rounded-full bg-white shadow-sm border border-[#e7e1d8] text-sm font-bold">
+            <span title="Day streak" className="px-3 py-1 rounded-[10px] bg-white shadow-sm border border-[#e7e1d8] text-sm font-bold">
               🔥 {path.streak}
             </span>
-            <span title="XP" className="px-3 py-1 rounded-full bg-white shadow-sm border border-[#e7e1d8] text-sm font-bold">
+            <span title="XP" className="px-3 py-1 rounded-[10px] bg-white shadow-sm border border-[#e7e1d8] text-sm font-bold">
               ⭐ {path.xp}
             </span>
             <Link
               to="/settings"
               aria-label="Settings"
-              className="w-10 h-10 rounded-xl grid place-items-center text-xl hover:bg-black/5 transition"
+              className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:bg-black/5 transition"
             >
               ⚙️
             </Link>
@@ -56,11 +56,11 @@ export function HomePage() {
       />
 
       <div className="mb-5">
-        <h1 className="text-2xl font-extrabold">Nǐ hǎo, {path.firstName}!</h1>
-        <p className="text-sm text-[#6b6f76]">
-          {path.reviewedToday ? '✓ Daily review done today.' : 'Every day: review first, then learn something new.'}
+        <h1 className="text-2xl font-extrabold tracking-tight">Nǐ hǎo, {path.firstName}!</h1>
+        <p className="text-sm text-[#6b6f76] mt-0.5 flex flex-wrap items-center gap-2">
+          <span>{path.reviewedToday ? '✓ Daily review done today.' : 'Every day: review first, then learn something new.'}</span>
           {path.weakWordCount > 0 && (
-            <span className="ml-2 inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-xs">
+            <span className="inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs">
               🎯 {path.weakWordCount} weak word{path.weakWordCount > 1 ? 's' : ''} queued for warmup
             </span>
           )}
@@ -69,7 +69,7 @@ export function HomePage() {
 
       {/* Today Banner */}
       {path.reviewRequired ? (
-        <div className="rounded-2xl p-5 mb-5 bg-amber-50 border-2 border-amber-400 flex flex-wrap sm:flex-nowrap items-center gap-4">
+        <div className="rounded-xl p-5 mb-5 bg-amber-50 border-2 border-amber-400 shadow-sm flex flex-wrap sm:flex-nowrap items-center gap-4">
           <div className="text-3xl">🔁</div>
           <div className="flex-1 min-w-0">
             <h3 className="font-bold text-base">Daily review</h3>
@@ -79,36 +79,32 @@ export function HomePage() {
           </div>
           <div className="flex gap-2 w-full sm:w-auto">
             {path.hasPausedReview && (
-              <button
-                type="button"
-                onClick={restartReview}
-                className="px-3.5 py-3 rounded-xl border-2 border-amber-300 bg-white font-semibold text-sm cursor-pointer"
-              >
+              <button type="button" onClick={restartReview} className="btn-secondary px-3.5 py-2.5 text-sm cursor-pointer">
                 Restart
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/review')}
-              className="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
+              className="btn-primary flex-1 sm:flex-none px-5 py-2.5 cursor-pointer"
             >
               {path.hasPausedReview ? 'Resume review' : 'Start review'}
             </button>
           </div>
         </div>
       ) : !path.nextLessonId ? (
-        <div className="rounded-2xl p-5 mb-5 bg-emerald-50 border border-emerald-200 flex flex-wrap sm:flex-nowrap items-center gap-4">
+        <div className="rounded-xl p-5 mb-5 bg-emerald-50 border border-emerald-200 flex flex-wrap sm:flex-nowrap items-center gap-4">
           <div className="text-3xl">🏆</div>
           <div className="flex-1">
             <h3 className="font-bold">Block 1 complete!</h3>
             <p className="text-sm text-[#6b6f76]">More blocks are on the way. Keep your daily review streak going!</p>
           </div>
-          <Link to="/intro" className="px-4 py-2.5 rounded-xl border-2 border-emerald-300 bg-white font-semibold text-sm">
+          <Link to="/intro" className="btn-secondary px-4 py-2.5 text-sm">
             Your intro
           </Link>
         </div>
       ) : goalReached ? (
-        <div className="rounded-2xl p-5 mb-5 bg-emerald-50 border border-emerald-200 flex flex-wrap sm:flex-nowrap items-center gap-4">
+        <div className="rounded-xl p-5 mb-5 bg-emerald-50 border border-emerald-200 flex flex-wrap sm:flex-nowrap items-center gap-4">
           <div className="text-3xl">🎉</div>
           <div className="flex-1">
             <h3 className="font-bold">Daily goal reached</h3>
@@ -119,13 +115,13 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => navigate(`/lesson/${path.nextLessonId}`)}
-            className="px-4 py-2.5 rounded-xl border-2 border-[#e7e1d8] bg-white font-semibold text-sm cursor-pointer"
+            className="btn-secondary px-4 py-2.5 text-sm cursor-pointer"
           >
             {nextNode?.hasPausedSession ? 'Resume' : 'Keep going'}
           </button>
         </div>
       ) : (
-        <div className="rounded-2xl p-5 mb-5 bg-white shadow-sm border border-[#e7e1d8] flex flex-wrap sm:flex-nowrap items-center gap-4">
+        <div className="card-surface p-5 mb-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
           <div className="text-3xl">{nextNode?.hasPausedSession ? '⏸️' : '📖'}</div>
           <div className="flex-1">
             <h3 className="font-bold">
@@ -142,7 +138,7 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => restartLesson(path.nextLessonId!)}
-                className="px-3.5 py-3 rounded-xl border-2 border-[#e7e1d8] bg-white font-semibold text-sm cursor-pointer"
+                className="btn-secondary px-3.5 py-2.5 text-sm cursor-pointer"
               >
                 Restart
               </button>
@@ -150,7 +146,7 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate(`/lesson/${path.nextLessonId}`)}
-              className="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-[#d64545] hover:bg-[#b83232] text-white font-bold shadow-[0_3px_0_#b83232] cursor-pointer"
+              className="btn-primary flex-1 sm:flex-none px-5 py-2.5 cursor-pointer"
             >
               {nextNode?.hasPausedSession ? 'Resume' : 'Start'}
             </button>
@@ -161,7 +157,7 @@ export function HomePage() {
       {path.block1Complete && (
         <Link
           to="/intro"
-          className="block rounded-2xl p-4 mb-5 bg-white shadow-sm border border-[#e7e1d8] font-bold hover:border-[#cfc6b8] transition"
+          className="card-surface block p-4 mb-5 font-bold hover:-translate-y-0.5 transition"
         >
           🎤 Hear your full self-introduction →
         </Link>
@@ -172,33 +168,33 @@ export function HomePage() {
       <div className="space-y-4">
         {path.blocks.map((block) =>
           block.comingSoon ? (
-            <section key={block.id} className="rounded-2xl p-4 border-2 border-dashed border-[#e7e1d8] opacity-75">
+            <section key={block.id} className="rounded-xl p-4 border-2 border-dashed border-[#e7e1d8] opacity-75">
               <div className="flex items-start gap-3">
                 <span className="text-2xl">{block.emoji}</span>
                 <div className="flex-1">
                   <h3 className="font-bold">{block.title}</h3>
                   <p className="text-sm text-[#6b6f76]">{block.description}</p>
                 </div>
-                <span className="text-[11px] font-bold uppercase px-2.5 py-1 rounded-full bg-[#f1ede7] text-[#6b6f76]">
+                <span className="text-[11px] font-bold uppercase px-2.5 py-1 rounded-md bg-[#f1ede7] text-[#6b6f76]">
                   Coming soon
                 </span>
               </div>
             </section>
           ) : (
-            <section key={block.id} className="rounded-2xl p-5 bg-white shadow-sm border border-[#e7e1d8]">
+            <section key={block.id} className="card-surface p-5">
               <div className="flex items-start gap-3 mb-4">
                 <span className="text-2xl">{block.emoji}</span>
                 <div className="flex-1">
                   <h3 className="font-bold text-lg">{block.title}</h3>
                   <p className="text-sm text-[#6b6f76]">{block.description}</p>
                 </div>
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#f1ede7] text-[#6b6f76]">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-[#f1ede7] text-[#6b6f76]">
                   {block.completedCount}/{block.totalCount}
                 </span>
               </div>
 
-              <ol className="space-y-2">
-                {block.lessons.map((lesson) => {
+              <ol className="space-y-2.5">
+                {block.lessons.map((lesson, idx) => {
                   const locked = lesson.status === 'locked';
                   const current = lesson.status === 'current';
                   const done = lesson.status === 'done';
@@ -206,13 +202,13 @@ export function HomePage() {
 
                   if (paused) {
                     return (
-                      <li key={lesson.id}>
+                      <li key={lesson.id} className="animate-enter-up" style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}>
                         <div
-                          className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-3 p-3.5 rounded-xl border-2 transition ${
-                            current ? 'border-[#d64545] bg-[#fdecec]' : 'border-amber-300 bg-amber-50/50'
+                          className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-3 p-3.5 rounded-[10px] border-2 transition ${
+                            current ? 'border-[#d64545] bg-[#fdecec]/80' : 'border-amber-300 bg-amber-50/50'
                           }`}
                         >
-                          <span className="w-8 h-8 rounded-full grid place-items-center text-sm font-extrabold flex-none bg-amber-500 text-white">
+                          <span className="w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none bg-amber-500 text-white">
                             ⏸
                           </span>
                           <span className="flex-1 min-w-0">
@@ -231,7 +227,7 @@ export function HomePage() {
                                 }
                                 navigate(`/lesson/${lesson.id}`);
                               }}
-                              className="px-3.5 py-1.5 rounded-lg bg-[#d64545] hover:bg-[#b83232] text-white text-xs font-bold cursor-pointer"
+                              className="btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
                             >
                               Resume
                             </button>
@@ -244,7 +240,7 @@ export function HomePage() {
                                 }
                                 restartLesson(lesson.id);
                               }}
-                              className="px-3 py-1.5 rounded-lg border border-[#cfc6b8] bg-white hover:bg-neutral-50 text-xs font-semibold cursor-pointer"
+                              className="btn-secondary px-3 py-1.5 text-xs cursor-pointer"
                             >
                               Restart
                             </button>
@@ -255,7 +251,7 @@ export function HomePage() {
                   }
 
                   return (
-                    <li key={lesson.id}>
+                    <li key={lesson.id} className="animate-enter-up" style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}>
                       <button
                         type="button"
                         disabled={locked}
@@ -266,16 +262,16 @@ export function HomePage() {
                           }
                           navigate(`/lesson/${lesson.id}`);
                         }}
-                        className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition ${
+                        className={`w-full flex items-center gap-3 p-3.5 rounded-[10px] border-2 text-left transition ${
                           current
-                            ? 'border-[#d64545] bg-[#fdecec] cursor-pointer'
+                            ? 'border-[#d64545] bg-[#fdecec]/80 hover:-translate-y-0.5 hover:shadow-sm cursor-pointer'
                             : done
-                            ? 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8] cursor-pointer'
+                            ? 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8] hover:-translate-y-0.5 cursor-pointer'
                             : 'border-[#e7e1d8] bg-white opacity-50 cursor-default'
                         }`}
                       >
                         <span
-                          className={`w-8 h-8 rounded-full grid place-items-center text-sm font-extrabold flex-none ${
+                          className={`w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none ${
                             done
                               ? 'bg-emerald-600 text-white'
                               : current
