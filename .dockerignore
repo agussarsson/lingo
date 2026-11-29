@@ -1,0 +1,11 @@
+.git
+.gitignore
+**/bin
+**/obj
+**/node_modules
+**/dist
+.env*
+docker-compose.yml
+docs
+README.md
+backend/tests

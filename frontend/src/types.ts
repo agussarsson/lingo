@@ -1,0 +1,183 @@
+export interface ProfileDto {
+  firstName: string;
+  birthday: string; // YYYY-MM-DD
+  gender: string;
+  countryCode: string;
+  city: string | null;
+  occupationCode: string;
+  hobbyCodes: string[];
+  dailyGoal: number;
+}
+
+export interface MeResponse {
+  userId: string;
+  username: string;
+  hasProfile: boolean;
+  profile: ProfileDto | null;
+}
+
+export interface CatalogOption {
+  code: string;
+  label: string;
+  emoji?: string | null;
+}
+
+export interface ProfileOptionsResponse {
+  countries: CatalogOption[];
+  occupations: CatalogOption[];
+  hobbies: CatalogOption[];
+}
+
+export interface LessonNode {
+  id: string;
+  title: string;
+  kind: 'words' | 'phrases' | 'review';
+  status: 'done' | 'current' | 'locked';
+  bestScore: number | null;
+  hasPausedSession: boolean;
+  pausedStep: number | null;
+  pausedTotal: number | null;
+}
+
+export interface BlockDto {
+  id: string;
+  title: string;
+  emoji: string;
+  description: string;
+  comingSoon: boolean;
+  completedCount: number;
+  totalCount: number;
+  lessons: LessonNode[];
+}
+
+export interface PathResponse {
+  firstName: string;
+  streak: number;
+  xp: number;
+  dailyGoal: number;
+  lessonsToday: number;
+  dueReviewCount: number;
+  reviewRequired: boolean;
+  reviewedToday: boolean;
+  block1Complete: boolean;
+  weakWordCount: number;
+  hasPausedReview: boolean;
+  nextLessonId: string | null;
+  nextLessonTitle: string | null;
+  nextLessonKind: string | null;
+  blocks: BlockDto[];
+}
+
+export interface ResolvedItem {
+  id: string;
+  kind: string;
+  pinyin: string;
+  hanzi: string;
+  english: string;
+  englishInSentence: string;
+  personal: boolean;
+  noQuiz: boolean;
+  note?: string | null;
+  emoji?: string | null;
+}
+
+export interface ResolvedToken {
+  id?: string | null;
+  pinyin: string;
+  hanzi: string;
+  english?: string | null;
+  isPunctuation: boolean;
+  personal: boolean;
+}
+
+export interface ResolvedSentence {
+  id: string;
+  tokens: ResolvedToken[];
+  words: ResolvedToken[];
+  english: string;
+  literal?: string | null;
+  text: string;
+  hanzi: string;
+  personal: boolean;
+}
+
+export interface MatchPair {
+  id: string;
+  pinyin: string;
+  english: string;
+  hanzi: string;
+}
+
+export interface WordTile {
+  key: number;
+  pinyin: string;
+}
+
+export interface DialogueTurnStep {
+  speaker: 'partner' | 'user';
+  cue?: string | null;
+  sentence: ResolvedSentence;
+  tiles?: WordTile[] | null;
+  expectedOrder?: string[] | null;
+}
+
+export interface DialogueData {
+  id: string;
+  partnerName: string;
+  partnerEmoji: string;
+  title: string;
+  turns: DialogueTurnStep[];
+}
+
+export interface SessionStep {
+  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
+  phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
+  graded: boolean;
+  srsKey?: string | null;
+  emoji?: string | null;
+  title?: string | null;
+  text?: string | null;
+  item?: ResolvedItem | null;
+  sentence?: ResolvedSentence | null;
+  options?: string[] | null;
+  answer?: string | null;
+  optionItems?: Record<string, ResolvedItem> | null;
+  pairs?: MatchPair[] | null;
+  tiles?: WordTile[] | null;
+  expectedOrder?: string[] | null;
+  dialogue?: DialogueData | null;
+}
+
+export interface SavedSessionDto {
+  lessonId: string;
+  mode: 'lesson' | 'review';
+  title: string;
+  isIntroSummary: boolean;
+  currentIndex: number;
+  totalSteps: number;
+  queueJson: string;
+  resultsJson: string;
+}
+
+export interface SessionResponse {
+  title: string;
+  mode: 'lesson' | 'review';
+  lessonId: string | null;
+  isIntroSummary: boolean;
+  steps: SessionStep[];
+}
+
+export interface CompleteLessonResponse {
+  passed: boolean;
+  score: number;
+  xpEarned: number;
+  firstTime: boolean;
+  isIntroSummary: boolean;
+  newWords: ResolvedItem[];
+}
+
+export interface CompleteReviewResponse {
+  correctCount: number;
+  totalCount: number;
+  xpEarned: number;
+}

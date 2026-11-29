@@ -1,0 +1,232 @@
+using Lingo.Application.Abstractions;
+using Lingo.Application.Contracts;
+using Lingo.Domain.Common;
+using Lingo.Domain.Curriculum;
+using Lingo.Domain.Learner;
+using Lingo.Domain.Learning;
+
+namespace Lingo.Application.Services;
+
+public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
+{
+    public static ProfileOptionsResponse GetProfileOptions()
+    {
+        var countries = VocabLibrary.Countries
+            .OrderBy(kv => kv.Value.English.Replace("the ", ""))
+            .Select(kv => new CatalogOptionDto(kv.Key, kv.Value.English.Replace("the ", "")))
+            .ToList();
+
+        var occupations = VocabLibrary.Occupations
+            .Select(kv => new CatalogOptionDto(kv.Key, Capitalize(kv.Value.English)))
+            .ToList();
+
+        var hobbies = VocabLibrary.Hobbies
+            .Select(kv => new CatalogOptionDto(kv.Key, Capitalize(kv.Value.English), kv.Value.Emoji))
+            .ToList();
+
+        return new ProfileOptionsResponse(countries, occupations, hobbies);
+    }
+
+    public async Task<ProfileDto?> GetProfileAsync(Guid userId, CancellationToken ct = default)
+    {
+        var p = await repo.GetProfileAsync(userId, ct);
+        return p is null ? null : ToDto(p);
+    }
+
+    public async Task<ProfileDto> SaveProfileAsync(Guid userId, ProfileDto dto, CancellationToken ct = default)
+    {
+        var existing = await repo.GetProfileAsync(userId, ct);
+        if (existing is null)
+        {
+            var created = LearnerProfile.Create(
+                userId, dto.FirstName, dto.Birthday, dto.Gender,
+                dto.CountryCode, dto.City, dto.OccupationCode,
+                dto.HobbyCodes, dto.DailyGoal, clock.Today);
+            await repo.UpsertProfileAsync(created, ct);
+            await repo.SaveChangesAsync(ct);
+            return ToDto(created);
+        }
+
+        existing.Update(
+            dto.FirstName, dto.Birthday, dto.Gender,
+            dto.CountryCode, dto.City, dto.OccupationCode,
+            dto.HobbyCodes, dto.DailyGoal, clock.Today);
+        await repo.SaveChangesAsync(ct);
+        return ToDto(existing);
+    }
+
+    public async Task<PathResponse> GetPathAsync(Guid userId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var activeSessions = (await repo.GetActiveSessionsAsync(userId, ct))
+            .ToDictionary(s => s.LessonId);
+        var today = clock.Today;
+
+        var completionMap = progress.Completions.ToDictionary(c => c.LessonId);
+        var nextLesson = CurriculumCatalog.Lessons.FirstOrDefault(l => !completionMap.ContainsKey(l.Id));
+
+        var blocks = CurriculumCatalog.Blocks.Select(block =>
+        {
+            if (block.ComingSoon)
+            {
+                var desc = block.TeaserFactory?.Invoke(profile, today) ?? block.Description;
+                return new BlockDto(block.Id, block.Title, block.Emoji, desc, true, 0, 0, []);
+            }
+
+            var nodes = block.Lessons.Select(l =>
+            {
+                var done = completionMap.TryGetValue(l.Id, out var comp);
+                var status = done ? "done" : nextLesson?.Id == l.Id ? "current" : "locked";
+                var paused = activeSessions.TryGetValue(l.Id, out var sess);
+                return new LessonNodeDto(
+                    l.Id, l.Title, l.Kind.ToString().ToLowerInvariant(), status, comp?.BestScore,
+                    paused, paused ? sess!.CurrentIndex : null, paused ? sess!.TotalSteps : null);
+            }).ToList();
+
+            var doneCount = nodes.Count(n => n.Status == "done");
+            return new BlockDto(block.Id, block.Title, block.Emoji, block.Description, false, doneCount, nodes.Count, nodes);
+        }).ToList();
+
+        return new PathResponse(
+            FirstName: profile.FirstName,
+            Streak: progress.CurrentStreak(today),
+            Xp: progress.Xp,
+            DailyGoal: profile.DailyGoal,
+            LessonsToday: progress.LessonsCompletedToday(today),
+            DueReviewCount: progress.DueReviewItems(today).Count,
+            ReviewRequired: progress.IsReviewRequired(today),
+            ReviewedToday: progress.LastReviewDate == today,
+            Block1Complete: completionMap.ContainsKey("b1-l11"),
+            WeakWordCount: progress.DueWeakWordItems(today).Count,
+            HasPausedReview: activeSessions.ContainsKey("__review__"),
+            NextLessonId: nextLesson?.Id,
+            NextLessonTitle: nextLesson?.Title,
+            NextLessonKind: nextLesson?.Kind.ToString().ToLowerInvariant(),
+            Blocks: blocks);
+    }
+
+    public async Task<SessionResponse> StartLessonAsync(Guid userId, string lessonId, bool testOnly, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var idx = CurriculumCatalog.FindLessonIndex(lessonId);
+        if (idx < 0)
+            throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
+
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        progress.EnsureCanStartLesson(lessonId, clock.Today);
+
+        var lesson = CurriculumCatalog.Lessons[idx];
+        var dueWeakKeys = progress.DueWeakWordItems(clock.Today).Select(r => r.ItemKey).ToList();
+        var refreshKeys = progress.OlderRefreshWordItems().Select(r => r.ItemKey).ToList();
+        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys);
+        return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps);
+    }
+
+    public async Task<CompleteLessonResponse> CompleteLessonAsync(
+        Guid userId,
+        string lessonId,
+        CompleteLessonRequest req,
+        CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var lesson = CurriculumCatalog.FindLesson(lessonId)
+            ?? throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
+
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var srsKeys = LessonSessionGenerator.SrsKeysForLesson(lesson, profile);
+        var outcome = progress.CompleteLesson(lessonId, req.Score, srsKeys, clock.Today);
+
+        progress.RecordMeaningSignals(
+            req.MeaningMissedKeys ?? [],
+            req.MeaningSucceededKeys ?? [],
+            clock.Today);
+
+        if (outcome.Passed)
+            await repo.DeleteActiveSessionAsync(userId, lessonId, ct);
+
+        await repo.SaveChangesAsync(ct);
+
+        var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+        return new CompleteLessonResponse(
+            outcome.Passed, outcome.Score, outcome.XpEarned, outcome.FirstTime,
+            lesson.IsIntroSummary, content.NewItems);
+    }
+
+    public async Task<SessionResponse> StartDailyReviewAsync(Guid userId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var steps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, clock.Today);
+        return new SessionResponse("Daily review", "review", null, false, steps);
+    }
+
+    public async Task<CompleteReviewResponse> CompleteDailyReviewAsync(
+        Guid userId, CompleteReviewRequest req, CancellationToken ct = default)
+    {
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var outcome = progress.CompleteDailyReview(
+            req.Answers.Select(a => (a.SrsKey, a.Correct, a.IsToneOnly)).ToList(),
+            clock.Today);
+        if (req.ExtraMeaningMissedKeys is { Count: > 0 })
+            progress.RecordMeaningSignals(req.ExtraMeaningMissedKeys, [], clock.Today);
+        await repo.DeleteActiveSessionAsync(userId, "__review__", ct);
+        await repo.SaveChangesAsync(ct);
+        return new CompleteReviewResponse(outcome.CorrectCount, outcome.TotalCount, outcome.XpEarned);
+    }
+
+    public async Task<SavedSessionDto?> GetSavedSessionAsync(Guid userId, string lessonId, CancellationToken ct = default)
+    {
+        var s = await repo.GetActiveSessionAsync(userId, lessonId, ct);
+        return s is null
+            ? null
+            : new SavedSessionDto(s.LessonId, s.Mode, s.Title, s.IsIntroSummary, s.CurrentIndex, s.TotalSteps, s.QueueJson, s.ResultsJson);
+    }
+
+    public async Task SaveSessionAsync(Guid userId, string lessonId, SaveSessionRequest req, CancellationToken ct = default)
+    {
+        var existing = await repo.GetActiveSessionAsync(userId, lessonId, ct);
+        if (existing is null)
+        {
+            var created = ActiveSession.Create(
+                userId, lessonId, req.Mode, req.Title, req.IsIntroSummary,
+                req.CurrentIndex, req.TotalSteps, req.QueueJson, req.ResultsJson);
+            await repo.UpsertActiveSessionAsync(created, ct);
+        }
+        else
+        {
+            existing.Update(req.CurrentIndex, req.TotalSteps, req.QueueJson, req.ResultsJson);
+        }
+        await repo.SaveChangesAsync(ct);
+    }
+
+    public async Task DiscardSessionAsync(Guid userId, string lessonId, CancellationToken ct = default)
+    {
+        await repo.DeleteActiveSessionAsync(userId, lessonId, ct);
+        await repo.SaveChangesAsync(ct);
+    }
+
+    public async Task<IntroductionResponse> GetIntroductionAsync(Guid userId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        return new IntroductionResponse(PersonalizationService.IntroductionLines(profile));
+    }
+
+    public async Task ResetProgressAsync(Guid userId, CancellationToken ct = default)
+    {
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        progress.Reset();
+        await repo.DeleteAllActiveSessionsAsync(userId, ct);
+        await repo.SaveChangesAsync(ct);
+    }
+
+    private async Task<LearnerProfile> RequireProfileAsync(Guid userId, CancellationToken ct) =>
+        await repo.GetProfileAsync(userId, ct)
+        ?? throw new DomainException("profile_required", "Complete onboarding first.");
+
+    private static ProfileDto ToDto(LearnerProfile p) =>
+        new(p.FirstName, p.Birthday, p.Gender, p.CountryCode, p.City, p.OccupationCode, p.HobbyCodes, p.DailyGoal);
+
+    private static string Capitalize(string s) =>
+        string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s[1..];
+}
