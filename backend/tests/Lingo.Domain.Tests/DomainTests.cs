@@ -274,8 +274,8 @@ public sealed class DomainTests
         var profile = SampleProfile();
         Assert.Equal(11, CurriculumCatalog.Blocks.Count);
 
-        // Block 1 review, Block 2 review, Block 3 phrases & review include guided dialogues
-        foreach (var lessonId in new[] { "b1-l11", "b2-l8", "b3-l4", "b3-l6" })
+        // Block 1–5 phrase & review lessons include guided dialogues
+        foreach (var lessonId in new[] { "b1-l11", "b2-l8", "b3-l4", "b3-l6", "b4-l5", "b4-l6", "b5-l5", "b5-l6" })
         {
             var idx = CurriculumCatalog.FindLessonIndex(lessonId);
             Assert.True(idx >= 0, $"Missing lesson {lessonId}");
