@@ -162,7 +162,8 @@ a {
   }
 }
 
-.btn-primary:active:not(:disabled) {
+.btn-primary:active:not(:disabled),
+.btn-primary.is-pressed:not(:disabled) {
   transform: translateY(2px) scale(0.985);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
@@ -195,7 +196,8 @@ a {
   }
 }
 
-.btn-secondary:active:not(:disabled) {
+.btn-secondary:active:not(:disabled),
+.btn-secondary.is-pressed:not(:disabled) {
   transform: translateY(1px) scale(0.985);
   box-shadow: 0 1px 0 var(--border);
 }
@@ -236,7 +238,8 @@ a {
   }
 }
 
-.option-card:active:not(:disabled) {
+.option-card:active:not(:disabled),
+.option-card.is-pressed:not(:disabled) {
   transform: scale(0.985);
 }
 
