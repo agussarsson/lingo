@@ -492,12 +492,12 @@ public static class CurriculumCatalog
         Block3,
         Block4,
         Block5,
-        new("b6", "Describing yourself & people", "🪞", "Talk about feelings, personality, family and friends.", [], ComingSoon: true),
-        new("b7", "Describing objects & shopping", "🎒", "Colours, sizes, prices and everyday things around you.", [], ComingSoon: true),
-        new("b8", "Past & life experiences", "🕰️", "Talk about yesterday, what you've done and places you've been.", [], ComingSoon: true),
-        new("b9", "Making plans & invitations", "📅", "Invite friends for coffee, make plans and respond politely.", [], ComingSoon: true),
-        new("b10", "Weather, feelings & survival", "🌦️", "Talk about the weather, how you feel and ask people to slow down.", [], ComingSoon: true),
-        new("b11", "Expanding your vocabulary", "🌱", "Deeper vocabulary built around your hobbies, work and interests.", [], ComingSoon: true),
+        Blocks6To11.Block6,
+        Blocks6To11.Block7,
+        Blocks6To11.Block8,
+        Blocks6To11.Block9,
+        Blocks6To11.Block10,
+        Blocks6To11.Block11,
     ];
 
     public static readonly IReadOnlyList<LessonDefinition> Lessons =
