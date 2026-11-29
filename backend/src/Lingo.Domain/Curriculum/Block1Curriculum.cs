@@ -331,16 +331,167 @@ public static class CurriculumCatalog
                 ]),
         ]);
 
+    public static readonly BlockDefinition Block4 = new(
+        Id: "b4",
+        Title: "Time & daily plans",
+        Emoji: "🕒",
+        Description: "Tell time, talk about morning, evening and tomorrow, and say where you're going.",
+        Lessons:
+        [
+            new("b4-l1", "b4", LessonKind.Words, "Telling time",
+                ["xianzai", "dian", "fen", "ban"],
+                ["ji", "ba", "qi", "shi10"],
+                [
+                    new("b4-l1-s1", ["xianzai", "ji", "dian", "?"], "What time is it now?", "Now which o'clock?"),
+                    new("b4-l1-s2", ["xianzai", "ba", "dian", "."], "It's 8 o'clock now."),
+                ]),
+            new("b4-l2", "b4", LessonKind.Phrases, "What time is it?",
+                [],
+                ["xianzai", "dian", "fen", "ban", "ji", "qingwen", "qi", "ba", "shi10", "ershi"],
+                [
+                    new("b4-l2-s1", ["qingwen", ",", "xianzai", "ji", "dian", "?"], "Excuse me, what time is it now?"),
+                    new("b4-l2-s2", ["xianzai", "qi", "dian", "ban", "."], "It's 7:30 now.", "Now 7 o'clock half."),
+                    new("b4-l2-s3", ["xianzai", "ba", "dian", "shi10", "fen", "."], "It's 8:10 now."),
+                    new("b4-l2-s4", ["xianzai", "shi10", "dian", "ban", "."], "It's 10:30 now."),
+                ]),
+            new("b4-l3", "b4", LessonKind.Words, "Parts of the day",
+                ["zaoshang", "zhongwu", "wanshang", "mingtian"],
+                ["jintian", "hao", "he", "kafei"],
+                [
+                    new("b4-l3-s1", ["zaoshang", "hao", "!"], "Good morning!", "Morning good!"),
+                    new("b4-l3-s2", ["zaoshang", "wo", "he", "kafei", "."], "In the morning I drink coffee."),
+                ]),
+            new("b4-l4", "b4", LessonKind.Words, "Going places",
+                ["qu", "jia", "gongsi", "xuexiao"],
+                ["mingtian", "jintian", "wo", "ni"],
+                [
+                    new("b4-l4-s1", ["wo", "qu", "gongsi", "."], "I'm going to the office."),
+                    new("b4-l4-s2", ["mingtian", "wo", "qu", "xuexiao", "."], "Tomorrow I'm going to school."),
+                ]),
+            new("b4-l5", "b4", LessonKind.Phrases, "Your daily plans",
+                [],
+                ["zaoshang", "zhongwu", "wanshang", "mingtian", "qu", "jia", "gongsi", "xuexiao", "xihuan", "{hobby1}"],
+                [
+                    new("b4-l5-s1", ["zaoshang", "ba", "dian", "wo", "qu", "gongsi", "."], "At 8 in the morning I go to the office."),
+                    new("b4-l5-s2", ["zhongwu", "wo", "chi", "miantiao", "."], "At noon I eat noodles."),
+                    new("b4-l5-s3", ["wanshang", "wo", "xihuan", "{hobby1}", "."], "In the evening I like {hobby1}."),
+                    new("b4-l5-s4", ["mingtian", "ni", "qu", "nar", "?"], "Where are you going tomorrow?"),
+                ],
+                Dialogues:
+                [
+                    new("b4-d1", "Měi", "👩🏻", "Morning chat with Měi",
+                    [
+                        new("partner", null, new("b4-d1-t1", ["zaoshang", "hao", "!", "xianzai", "ji", "dian", "?"], "Good morning! What time is it now?")),
+                        new("user", "Say it is 8 o'clock now.", new("b4-d1-t2", ["xianzai", "ba", "dian", "."], "It's 8 o'clock now.")),
+                        new("partner", null, new("b4-d1-t3", ["wanshang", "ni", "xihuan", "zuo", "shenme", "?"], "What do you like doing in the evening?")),
+                        new("user", "Say that in the evening you like your first hobby.", new("b4-d1-t4", ["wanshang", "wo", "xihuan", "{hobby1}", "."], "In the evening I like {hobby1}.")),
+                    ]),
+                ]),
+            new("b4-l6", "b4", LessonKind.Review, "Time & daily plans!",
+                [],
+                ["xianzai", "dian", "ban", "zaoshang", "zhongwu", "wanshang", "mingtian", "qu", "jia", "gongsi"],
+                [
+                    new("b4-l6-s1", ["zaoshang", "hao", "!", "xianzai", "qi", "dian", "ban", "."], "Good morning! It's 7:30 now."),
+                    new("b4-l6-s2", ["zaoshang", "wo", "yao", "yi", "bei", "kafei", "."], "In the morning I want a cup of coffee."),
+                    new("b4-l6-s3", ["mingtian", "wo", "qu", "gongsi", "."], "Tomorrow I'm going to the office."),
+                    new("b4-l6-s4", ["wanshang", "wo", "qu", "jia", ",", "wo", "xihuan", "{hobby2}", "."], "In the evening I go home, and I like {hobby2}."),
+                ],
+                Dialogues:
+                [
+                    new("b4-d2", "Měi", "👩🏻", "Tomorrow's plan",
+                    [
+                        new("partner", null, new("b4-d2-t1", ["zaoshang", "hao", ",", "{name}", "!"], "Good morning, {name}!")),
+                        new("user", "Say good morning and ask what time it is now.", new("b4-d2-t2", ["zaoshang", "hao", "!", "xianzai", "ji", "dian", "?"], "Good morning! What time is it now?")),
+                        new("partner", null, new("b4-d2-t3", ["xianzai", "ba", "dian", "ban", ".", "mingtian", "ni", "qu", "nar", "?"], "It's 8:30 now. Where are you going tomorrow?")),
+                        new("user", "Say tomorrow you're going to the office.", new("b4-d2-t4", ["mingtian", "wo", "qu", "gongsi", "."], "Tomorrow I'm going to the office.")),
+                    ]),
+                ]),
+        ]);
+
+    public static readonly BlockDefinition Block5 = new(
+        Id: "b5",
+        Title: "Asking for directions",
+        Emoji: "🧭",
+        Description: "Find stations, hotels and restaurants, understand left/right/straight, and ask how to get there.",
+        Lessons:
+        [
+            new("b5-l1", "b5", LessonKind.Words, "Places in town",
+                ["ditiezhan", "jichang", "jiudian", "canting", "xishoujian"],
+                ["zai", "nar", "qingwen"],
+                [
+                    new("b5-l1-s1", ["qingwen", ",", "xishoujian", "zai", "nar", "?"], "Excuse me, where is the restroom?"),
+                    new("b5-l1-s2", ["ditiezhan", "zai", "nar", "?"], "Where is the subway station?"),
+                ]),
+            new("b5-l2", "b5", LessonKind.Phrases, "Where is it?",
+                [],
+                ["ditiezhan", "jichang", "jiudian", "canting", "xishoujian", "zai", "nar", "qingwen", "qu", "yao"],
+                [
+                    new("b5-l2-s1", ["qingwen", ",", "ditiezhan", "zai", "nar", "?"], "Excuse me, where is the subway station?"),
+                    new("b5-l2-s2", ["wo", "yao", "qu", "jiudian", "."], "I want to go to the hotel."),
+                    new("b5-l2-s3", ["wanshang", "wo", "qu", "canting", "chi", "miantiao", "."], "In the evening I'm going to a restaurant to eat noodles."),
+                    new("b5-l2-s4", ["mingtian", "wo", "qu", "jichang", "."], "Tomorrow I'm going to the airport."),
+                ]),
+            new("b5-l3", "b5", LessonKind.Words, "Left, right & ahead",
+                ["zuobian", "youbian", "qianmian", "wang", "zou"],
+                ["zai", "jiudian", "canting"],
+                [
+                    new("b5-l3-s1", ["wang", "qianmian", "zou", "."], "Walk straight ahead.", "Toward front walk."),
+                    new("b5-l3-s2", ["canting", "zai", "zuobian", "."], "The restaurant is on the left."),
+                ]),
+            new("b5-l4", "b5", LessonKind.Words, "Near, far & taxis",
+                ["jin", "yuan", "zenme", "zuo_ride", "chuzuche"],
+                ["hen", "bu", "qu", "jichang"],
+                [
+                    new("b5-l4-s1", ["jichang", "hen", "yuan", "."], "The airport is very far."),
+                    new("b5-l4-s2", ["wo", "zuo_ride", "chuzuche", "qu", "jichang", "."], "I'm taking a taxi to the airport."),
+                ]),
+            new("b5-l5", "b5", LessonKind.Phrases, "Getting around",
+                [],
+                ["zuobian", "youbian", "qianmian", "wang", "zou", "jin", "yuan", "zenme", "zuo_ride", "chuzuche"],
+                [
+                    new("b5-l5-s1", ["qingwen", ",", "qu", "jiudian", "zenme", "zou", "?"], "Excuse me, how do I walk to the hotel?"),
+                    new("b5-l5-s2", ["jiudian", "hen", "jin", ",", "zai", "youbian", "."], "The hotel is very close, on the right."),
+                    new("b5-l5-s3", ["ditiezhan", "bu", "yuan", ",", "wang", "qianmian", "zou", "."], "The subway station isn't far, walk straight ahead."),
+                    new("b5-l5-s4", ["jichang", "hen", "yuan", ",", "zuo_ride", "chuzuche", "qu", "."], "The airport is very far, take a taxi there."),
+                ],
+                Dialogues:
+                [
+                    new("b5-d1", "Local", "🧭", "Finding the subway",
+                    [
+                        new("partner", null, new("b5-d1-t1", ["ni", "hao", "!"], "Hello!")),
+                        new("user", "Excuse yourself and ask where the subway station is.", new("b5-d1-t2", ["qingwen", ",", "ditiezhan", "zai", "nar", "?"], "Excuse me, where is the subway station?")),
+                        new("partner", null, new("b5-d1-t3", ["bu", "yuan", "!", "wang", "qianmian", "zou", ",", "zai", "zuobian", "."], "Not far! Walk straight ahead, it's on the left.")),
+                        new("user", "Say thank you and goodbye.", new("b5-d1-t4", ["xiexie", ",", "zaijian", "!"], "Thanks, goodbye!")),
+                    ]),
+                ]),
+            new("b5-l6", "b5", LessonKind.Review, "Finding your way!",
+                [],
+                ["ditiezhan", "jichang", "jiudian", "canting", "xishoujian", "zuobian", "youbian", "qianmian", "jin", "yuan", "zenme", "zuo_ride", "chuzuche"],
+                [
+                    new("b5-l6-s1", ["qingwen", ",", "xishoujian", "zai", "nar", "?"], "Excuse me, where is the restroom?"),
+                    new("b5-l6-s2", ["canting", "hen", "jin", ",", "wang", "youbian", "zou", "."], "The restaurant is very close, walk to the right."),
+                    new("b5-l6-s3", ["mingtian", "zaoshang", "wo", "zuo_ride", "chuzuche", "qu", "jichang", "."], "Tomorrow morning I'm taking a taxi to the airport."),
+                    new("b5-l6-s4", ["wo", "zhu", "zai", "{home}", ",", "wo", "yao", "qu", "jiudian", "."], "I live in {home}, and I want to go to the hotel."),
+                ],
+                Dialogues:
+                [
+                    new("b5-d2", "Local", "🗺️", "Asking for the hotel & airport",
+                    [
+                        new("partner", null, new("b5-d2-t1", ["ni", "hao", "!", "ni", "yao", "qu", "nar", "?"], "Hi! Where do you want to go?")),
+                        new("user", "Say you want to go to the hotel and ask where it is.", new("b5-d2-t2", ["wo", "yao", "qu", "jiudian", ".", "jiudian", "zai", "nar", "?"], "I want to go to the hotel. Where is the hotel?")),
+                        new("partner", null, new("b5-d2-t3", ["jiudian", "hen", "jin", ",", "wang", "qianmian", "zou", "."], "The hotel is very close, walk straight ahead.")),
+                        new("user", "Say thanks and that tomorrow you're taking a taxi to the airport.", new("b5-d2-t4", ["xiexie", "!", "mingtian", "wo", "zuo_ride", "chuzuche", "qu", "jichang", "."], "Thanks! Tomorrow I'm taking a taxi to the airport.")),
+                    ]),
+                ]),
+        ]);
+
     public static readonly IReadOnlyList<BlockDefinition> Blocks =
     [
         Block1,
         Block2,
         Block3,
-        new("b4", "Time & daily plans", "🕒", "Tell time, talk about today and tomorrow, and say where you're going.", [], ComingSoon: true),
-        new("b5", "Asking for directions", "🧭", "Find your way around.", [], ComingSoon: true,
-            TeaserFactory: (p, _) => string.IsNullOrWhiteSpace(p.City)
-                ? "Find your way around a city."
-                : $"Find your way around — starting with {p.City}."),
+        Block4,
+        Block5,
         new("b6", "Describing yourself & people", "🪞", "Talk about feelings, personality, family and friends.", [], ComingSoon: true),
         new("b7", "Describing objects & shopping", "🎒", "Colours, sizes, prices and everyday things around you.", [], ComingSoon: true),
         new("b8", "Past & life experiences", "🕰️", "Talk about yesterday, what you've done and places you've been.", [], ComingSoon: true),
