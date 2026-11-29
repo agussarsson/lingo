@@ -23,20 +23,16 @@ export function App() {
   });
 
   if (isLoading) {
-    return <div className="text-center py-36 text-[#6b6f76]">Loading…</div>;
+    return <div className="text-center py-36 text-muted">Loading…</div>;
   }
 
   if (error) {
     return (
       <div className="max-w-md mx-auto px-4 py-24 text-center">
-        <div className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-3">
+        <div className="card-surface p-6 space-y-3">
           <h2 className="text-xl font-bold">Could not reach the server</h2>
-          <p className="text-sm text-[#6b6f76]">Make sure the .NET backend is running on port 5080.</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-5 py-2.5 rounded-xl bg-[#d64545] text-white font-bold cursor-pointer"
-          >
+          <p className="text-sm text-muted">Make sure the .NET backend is running on port 5080.</p>
+          <button type="button" onClick={() => window.location.reload()} className="btn-primary px-5 py-2.5 cursor-pointer">
             Retry
           </button>
         </div>

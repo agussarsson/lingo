@@ -35,8 +35,8 @@ export function AuthPage() {
     <div className="max-w-lg mx-auto px-4 pt-[8vh] pb-12 animate-enter-up">
       <div className="text-center mb-6">
         <div className="text-5xl mb-1 animate-celebrate">🧱</div>
-        <h1 className="text-3xl font-extrabold text-[#d64545] tracking-tight">Pīnyīn Path</h1>
-        <p className="text-[#6b6f76] max-w-sm mx-auto mt-1">
+        <h1 className="text-3xl font-extrabold text-accent tracking-tight">Pīnyīn Path</h1>
+        <p className="text-muted max-w-sm mx-auto mt-1">
           Learn Mandarin one building block at a time — starting with words about you.
         </p>
       </div>
@@ -56,7 +56,7 @@ export function AuthPage() {
             spellCheck={false}
             maxLength={32}
             required
-            className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none transition-colors"
+            className="input-field px-3.5 py-3"
           />
         </div>
 
@@ -70,23 +70,23 @@ export function AuthPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             maxLength={200}
             required
-            className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none transition-colors"
+            className="input-field px-3.5 py-3"
           />
-          {mode === 'register' && <p className="text-xs text-[#6b6f76] mt-1">At least 8 characters.</p>}
+          {mode === 'register' && <p className="text-xs text-muted mt-1">At least 8 characters.</p>}
         </div>
 
-        {error && <p role="alert" className="text-sm font-semibold text-[#d64545]">{error}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-accent">{error}</p>}
 
         <button type="submit" disabled={submitting} className="btn-primary w-full py-3.5 cursor-pointer">
           {submitting ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
         </button>
 
-        <p className="text-center text-sm text-[#6b6f76] pt-1">
+        <p className="text-center text-sm text-muted pt-1">
           {mode === 'login' ? 'New here? ' : 'Already have an account? '}
           <button
             type="button"
             onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}
-            className="text-[#d64545] font-semibold hover:underline cursor-pointer"
+            className="text-accent font-semibold hover:underline cursor-pointer"
           >
             {mode === 'login' ? 'Create an account' : 'Log in'}
           </button>

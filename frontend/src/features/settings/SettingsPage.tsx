@@ -4,6 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { MeResponse } from '../../types';
 import { TopBar } from '../../components/Ui';
+import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: '☀️ Light' },
+  { value: 'dark', label: '🌙 Dark' },
+  { value: 'system', label: '💻 System' },
+];
 
 export function SettingsPage({ me }: { me: MeResponse }) {
   const navigate = useNavigate();
@@ -11,6 +18,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   const { data: options } = useQuery({ queryKey: ['options'], queryFn: api.profileOptions });
   const p = me.profile!;
 
+  const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
   const [firstName, setFirstName] = useState(p.firstName);
   const [birthday, setBirthday] = useState(p.birthday);
   const [gender, setGender] = useState(p.gender);
@@ -21,6 +29,11 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   const [dailyGoal, setDailyGoal] = useState(p.dailyGoal);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  function chooseTheme(pref: ThemePreference) {
+    setTheme(pref);
+    setThemePreference(pref);
+  }
 
   function toggleHobby(code: string) {
     setHobbyCodes((prev) => {
@@ -62,28 +75,44 @@ export function SettingsPage({ me }: { me: MeResponse }) {
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
       <TopBar back="/" title="Settings" />
 
+      <section className="card-surface p-6 space-y-3">
+        <div>
+          <h2 className="text-lg font-bold">Appearance</h2>
+          <p className="text-sm text-muted">Choose light or dark mode, or follow your device.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {THEMES.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              onClick={() => chooseTheme(t.value)}
+              className={`chip-choice py-2.5 text-sm font-semibold cursor-pointer ${theme === t.value ? 'is-active' : ''}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="card-surface p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold">About you</h2>
-          <p className="text-sm text-[#6b6f76]">Lessons are built from these answers. Change them any time.</p>
+          <p className="text-sm text-muted">Lessons are built from these answers. Change them any time.</p>
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">First name</label>
-          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={30}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
+          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={30} className="input-field px-3.5 py-2.5" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Birthday</label>
-          <input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
+          <input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} className="input-field px-3.5 py-2.5" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Gender</label>
-          <select value={gender} onChange={(e) => setGender(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
+          <select value={gender} onChange={(e) => setGender(e.target.value)} className="input-field px-3.5 py-2.5">
             <option value="female">Female</option>
             <option value="male">Male</option>
             <option value="other">Other</option>
@@ -93,22 +122,19 @@ export function SettingsPage({ me }: { me: MeResponse }) {
 
         <div>
           <label className="block font-semibold text-sm mb-1">Country</label>
-          <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
+          <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="input-field px-3.5 py-2.5">
             {options?.countries.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
           </select>
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">City (optional)</label>
-          <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={40}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none" />
+          <input value={city} onChange={(e) => setCity(e.target.value)} maxLength={40} className="input-field px-3.5 py-2.5" />
         </div>
 
         <div>
           <label className="block font-semibold text-sm mb-1">Occupation</label>
-          <select value={occupationCode} onChange={(e) => setOccupationCode(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
+          <select value={occupationCode} onChange={(e) => setOccupationCode(e.target.value)} className="input-field px-3.5 py-2.5">
             {options?.occupations.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
           </select>
         </div>
@@ -123,9 +149,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
                   key={h.code}
                   type="button"
                   onClick={() => toggleHobby(h.code)}
-                  className={`px-3 py-1.5 rounded-[10px] border-2 text-sm cursor-pointer transition ${
-                    active ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]' : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
-                  }`}
+                  className={`chip-choice px-3 py-1.5 text-sm cursor-pointer ${active ? 'is-active' : ''}`}
                 >
                   {h.emoji} {h.label}
                 </button>
@@ -136,15 +160,14 @@ export function SettingsPage({ me }: { me: MeResponse }) {
 
         <div>
           <label className="block font-semibold text-sm mb-1">Daily goal</label>
-          <select value={dailyGoal} onChange={(e) => setDailyGoal(Number(e.target.value))}
-            className="w-full px-3.5 py-2.5 rounded-[10px] border-2 border-[#e7e1d8] bg-white">
+          <select value={dailyGoal} onChange={(e) => setDailyGoal(Number(e.target.value))} className="input-field px-3.5 py-2.5">
             <option value={1}>1 lesson a day</option>
             <option value={2}>2 lessons a day</option>
             <option value={3}>3 lessons a day</option>
           </select>
         </div>
 
-        {error && <p className="text-sm font-semibold text-[#d64545]">{error}</p>}
+        {error && <p className="text-sm font-semibold text-accent">{error}</p>}
 
         <button type="button" disabled={saving} onClick={save} className="btn-primary w-full py-3.5 cursor-pointer">
           {saving ? 'Saving…' : 'Save changes'}
@@ -153,8 +176,8 @@ export function SettingsPage({ me }: { me: MeResponse }) {
 
       <section className="card-surface p-6 space-y-3">
         <h2 className="text-lg font-bold">Account</h2>
-        <p className="text-sm text-[#6b6f76]">
-          Logged in as <strong className="text-[#1f2328]">{me.username}</strong>.
+        <p className="text-sm text-muted">
+          Logged in as <strong style={{ color: 'var(--ink)' }}>{me.username}</strong>.
         </p>
         <button
           type="button"
@@ -169,9 +192,9 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         </button>
       </section>
 
-      <section className="card-surface p-6 space-y-3 border-rose-200">
+      <section className="card-surface p-6 space-y-3" style={{ borderColor: 'var(--accent-border)' }}>
         <h2 className="text-lg font-bold">Start over</h2>
-        <p className="text-sm text-[#6b6f76]">Erase all lesson progress, reviews, streak and XP. Your profile stays.</p>
+        <p className="text-sm text-muted">Erase all lesson progress, reviews, streak and XP. Your profile stays.</p>
         <button
           type="button"
           onClick={async () => {
@@ -180,7 +203,8 @@ export function SettingsPage({ me }: { me: MeResponse }) {
             await qc.invalidateQueries({ queryKey: ['path'] });
             navigate('/');
           }}
-          className="w-full py-3 rounded-[10px] border-2 border-[#d64545] text-[#d64545] font-semibold hover:bg-[#fdecec] cursor-pointer transition"
+          style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}
+          className="w-full py-3 rounded-[10px] border-2 font-semibold hover:opacity-85 cursor-pointer transition"
         >
           Reset progress
         </button>

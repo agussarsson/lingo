@@ -20,8 +20,8 @@ export const TONE_LABELS = ['', '1st · high', '2nd · rising', '3rd · dip', '4
 
 export const TONE_STYLES = [
   '',
-  'bg-blue-50 text-blue-700',
-  'bg-emerald-50 text-emerald-700',
-  'bg-amber-50 text-amber-800',
-  'bg-rose-50 text-rose-700',
+  'bg-blue-500/15 text-blue-600 dark:text-blue-300',
+  'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  'bg-rose-500/15 text-rose-700 dark:text-rose-300',
 ];

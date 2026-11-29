@@ -98,9 +98,10 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
         {Array.from({ length: totalSteps }).map((_, i) => (
           <span
             key={i}
-            className={`h-2 rounded-full transition-all duration-300 ${
-              i === step ? 'w-7 bg-[#d64545]' : i < step ? 'w-2 bg-[#e9a5a5]' : 'w-2 bg-[#e7e1d8]'
-            }`}
+            style={{
+              backgroundColor: i === step ? 'var(--accent)' : i < step ? 'var(--accent-border)' : 'var(--border)',
+            }}
+            className={`h-2 rounded-full transition-all duration-300 ${i === step ? 'w-7' : 'w-2'}`}
           />
         ))}
       </div>
@@ -110,8 +111,8 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="text-center space-y-3 py-4">
             <div className="text-5xl animate-celebrate">👋</div>
             <h2 className="text-2xl font-extrabold">Nǐ hǎo!</h2>
-            <p className="text-[#4a4d52]">Before we start, a few quick questions about you.</p>
-            <p className="text-sm text-[#6b6f76]">
+            <p className="opacity-90">Before we start, a few quick questions about you.</p>
+            <p className="text-sm text-muted">
               Everything you learn will be built around your own life — your name, where you&apos;re from, what you do,
               and what you love. No random sentences about elephants.
             </p>
@@ -121,7 +122,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
         {step === 1 && (
           <div className="space-y-4">
             <h2 className="text-2xl font-bold">What&apos;s your name?</h2>
-            <p className="text-sm text-[#6b6f76]">You&apos;ll use this when introducing yourself in Mandarin.</p>
+            <p className="text-sm text-muted">You&apos;ll use this when introducing yourself in Mandarin.</p>
             <input
               type="text"
               value={firstName}
@@ -129,7 +130,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
               placeholder="e.g. Arvid"
               maxLength={30}
               autoFocus
-              className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
+              className="input-field px-3.5 py-3"
             />
           </div>
         )}
@@ -138,7 +139,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="space-y-5">
             <div>
               <h2 className="text-2xl font-bold">A bit about you</h2>
-              <p className="text-sm text-[#6b6f76]">Nice to meet you, {firstName}!</p>
+              <p className="text-sm text-muted">Nice to meet you, {firstName}!</p>
             </div>
             <div>
               <label className="block font-semibold text-sm mb-1.5">Birthday</label>
@@ -148,9 +149,9 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                 onChange={(e) => setBirthday(e.target.value)}
                 min="1900-01-01"
                 max={new Date().toISOString().slice(0, 10)}
-                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
+                className="input-field px-3.5 py-3"
               />
-              <p className="text-xs text-[#6b6f76] mt-1">Used later in Numbers to say your age and birthday.</p>
+              <p className="text-xs text-muted mt-1">Used later in Numbers to say your age and birthday.</p>
             </div>
             <div>
               <span className="block font-semibold text-sm mb-2">Gender</span>
@@ -160,11 +161,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                     key={g.code}
                     type="button"
                     onClick={() => setGender(g.code)}
-                    className={`px-4 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
-                      gender === g.code
-                        ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
-                        : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
-                    }`}
+                    className={`chip-choice px-4 py-2 font-medium text-sm cursor-pointer ${gender === g.code ? 'is-active' : ''}`}
                   >
                     {g.label}
                   </button>
@@ -178,15 +175,11 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="space-y-5">
             <div>
               <h2 className="text-2xl font-bold">Where are you from?</h2>
-              <p className="text-sm text-[#6b6f76]">You&apos;ll learn to say your nationality and where you live.</p>
+              <p className="text-sm text-muted">You&apos;ll learn to say your nationality and where you live.</p>
             </div>
             <div>
               <label className="block font-semibold text-sm mb-1.5">Country</label>
-              <select
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none bg-white"
-              >
+              <select value={countryCode} onChange={(e) => setCountryCode(e.target.value)} className="input-field px-3.5 py-3">
                 <option value="">Choose a country…</option>
                 {options?.countries.map((c) => (
                   <option key={c.code} value={c.code}>{c.label}</option>
@@ -201,7 +194,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Stockholm"
                 maxLength={40}
-                className="w-full px-3.5 py-3 rounded-[10px] border-2 border-[#e7e1d8] focus:border-[#d64545] focus:outline-none"
+                className="input-field px-3.5 py-3"
               />
             </div>
           </div>
@@ -211,7 +204,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="space-y-4">
             <div>
               <h2 className="text-2xl font-bold">What do you do?</h2>
-              <p className="text-sm text-[#6b6f76]">You&apos;ll learn the Mandarin word for your occupation.</p>
+              <p className="text-sm text-muted">You&apos;ll learn the Mandarin word for your occupation.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {options?.occupations.map((o) => (
@@ -219,11 +212,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                   key={o.code}
                   type="button"
                   onClick={() => setOccupationCode(o.code)}
-                  className={`px-3.5 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
-                    occupationCode === o.code
-                      ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
-                      : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
-                  }`}
+                  className={`chip-choice px-3.5 py-2 font-medium text-sm cursor-pointer ${occupationCode === o.code ? 'is-active' : ''}`}
                 >
                   {o.label}
                 </button>
@@ -236,7 +225,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="space-y-4">
             <div>
               <h2 className="text-2xl font-bold">What do you like to do?</h2>
-              <p className="text-sm text-[#6b6f76]">Pick 2 or 3 hobbies ({hobbyCodes.length} of 3 selected).</p>
+              <p className="text-sm text-muted">Pick 2 or 3 hobbies ({hobbyCodes.length} of 3 selected).</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {options?.hobbies.map((h) => {
@@ -246,11 +235,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                     key={h.code}
                     type="button"
                     onClick={() => toggleHobby(h.code)}
-                    className={`px-3.5 py-2 rounded-[10px] border-2 font-medium text-sm cursor-pointer transition ${
-                      active
-                        ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
-                        : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
-                    }`}
+                    className={`chip-choice px-3.5 py-2 font-medium text-sm cursor-pointer ${active ? 'is-active' : ''}`}
                   >
                     {h.emoji} {h.label}
                   </button>
@@ -264,7 +249,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           <div className="space-y-4">
             <div>
               <h2 className="text-2xl font-bold">Daily pace</h2>
-              <p className="text-sm text-[#6b6f76]">Each day starts with a quick review of what you learned before.</p>
+              <p className="text-sm text-muted">Each day starts with a quick review of what you learned before.</p>
             </div>
             <div className="grid gap-2.5">
               {GOALS.map((g) => (
@@ -272,11 +257,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
                   key={g.value}
                   type="button"
                   onClick={() => setDailyGoal(g.value)}
-                  className={`p-3.5 rounded-[10px] border-2 font-semibold text-left cursor-pointer transition ${
-                    dailyGoal === g.value
-                      ? 'border-[#d64545] bg-[#fdecec] text-[#b83232]'
-                      : 'border-[#e7e1d8] bg-white hover:border-[#cfc6b8]'
-                  }`}
+                  className={`chip-choice p-3.5 font-semibold text-left cursor-pointer ${dailyGoal === g.value ? 'is-active' : ''}`}
                 >
                   {g.label}
                 </button>
@@ -285,7 +266,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
           </div>
         )}
 
-        {error && <p role="alert" className="text-sm font-semibold text-[#d64545] mt-4">{error}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-accent mt-4">{error}</p>}
       </div>
 
       <div className="flex gap-3 mt-4">
@@ -298,12 +279,7 @@ export function OnboardingPage({ initial }: { initial?: ProfileDto | null }) {
             Back
           </button>
         )}
-        <button
-          type="button"
-          disabled={saving}
-          onClick={next}
-          className="btn-primary flex-1 py-3.5 cursor-pointer"
-        >
+        <button type="button" disabled={saving} onClick={next} className="btn-primary flex-1 py-3.5 cursor-pointer">
           {saving ? 'Saving…' : step === 0 ? "Let's begin" : step === totalSteps - 1 ? 'Start learning' : 'Next'}
         </button>
       </div>

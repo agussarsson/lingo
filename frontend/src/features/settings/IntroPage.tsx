@@ -11,20 +11,24 @@ export function IntroPage() {
       <TopBar back="/" title="Your introduction" />
       <div className="card-surface p-6 space-y-4">
         <div className="text-5xl text-center animate-celebrate">🎤</div>
-        <p className="text-center text-sm text-[#6b6f76]">Read it out loud — this is all you, in Mandarin.</p>
+        <p className="text-center text-sm text-muted">Read it out loud — this is all you, in Mandarin.</p>
 
         {isLoading ? (
-          <p className="text-center text-[#6b6f76] py-6">Loading…</p>
+          <p className="text-center text-muted py-6">Loading…</p>
         ) : (
           <>
-            <ul className="divide-y divide-[#e7e1d8]">
+            <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>
               {data?.lines.map((s, idx) => (
-                <li key={s.id} className="py-3.5 space-y-1 animate-enter-up" style={{ animationDelay: `${idx * 60}ms` }}>
+                <li
+                  key={s.id}
+                  className="py-3.5 space-y-1 animate-enter-up"
+                  style={{ animationDelay: `${idx * 60}ms`, borderColor: 'var(--border)' }}
+                >
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-lg">{s.text}</span>
                     <SpeakerButton hanzi={s.hanzi} small />
                   </div>
-                  <div className="text-sm text-[#6b6f76]">{s.english}</div>
+                  <div className="text-sm text-muted">{s.english}</div>
                 </li>
               ))}
             </ul>
