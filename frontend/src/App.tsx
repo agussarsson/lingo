@@ -1,0 +1,79 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api, ApiError } from './api/client';
+import { AuthPage } from './features/auth/AuthPage';
+import { OnboardingPage } from './features/onboarding/OnboardingPage';
+import { HomePage } from './features/home/HomePage';
+import { SessionPage } from './features/session/SessionPage';
+import { SettingsPage } from './features/settings/SettingsPage';
+import { IntroPage } from './features/settings/IntroPage';
+
+export function App() {
+  const { data: me, isLoading, error } = useQuery({
+    queryKey: ['me'],
+    queryFn: async () => {
+      try {
+        return await api.me();
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    retry: false,
+  });
+
+  if (isLoading) {
+    return <div className="text-center py-36 text-[#6b6f76]">Loading…</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-24 text-center">
+        <div className="bg-white rounded-2xl border border-[#e7e1d8] p-6 space-y-3">
+          <h2 className="text-xl font-bold">Could not reach the server</h2>
+          <p className="text-sm text-[#6b6f76]">Make sure the .NET backend is running on port 5080.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-xl bg-[#d64545] text-white font-bold cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={me ? <Navigate to={me.hasProfile ? '/' : '/welcome'} replace /> : <AuthPage />} />
+        <Route
+          path="/welcome"
+          element={!me ? <Navigate to="/login" replace /> : <OnboardingPage initial={me.profile} />}
+        />
+        <Route
+          path="/"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <HomePage />}
+        />
+        <Route
+          path="/lesson/:lessonId"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <SessionPage mode="lesson" />}
+        />
+        <Route
+          path="/review"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <SessionPage mode="review" />}
+        />
+        <Route
+          path="/settings"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <SettingsPage me={me} />}
+        />
+        <Route
+          path="/intro"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <IntroPage />}
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

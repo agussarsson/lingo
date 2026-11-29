@@ -1,0 +1,107 @@
+namespace Lingo.Domain.Curriculum;
+
+public sealed record VocabEntry(string Pinyin, string Hanzi, string English, string? Note = null);
+public sealed record CountryEntry(string Pinyin, string Hanzi, string English, string Demonym);
+public sealed record HobbyEntry(string Pinyin, string Hanzi, string English, string Emoji);
+
+public static class VocabLibrary
+{
+    public static readonly IReadOnlyDictionary<string, VocabEntry> Core = new Dictionary<string, VocabEntry>
+    {
+        ["ni"] = new("nǐ", "你", "you", "Two 3rd tones in a row: the first one sounds like a 2nd tone. \"nǐ hǎo\" sounds like \"ní hǎo\" but is still written nǐ hǎo."),
+        ["wo"] = new("wǒ", "我", "I / me"),
+        ["hao"] = new("hǎo", "好", "good / OK"),
+        ["hen"] = new("hěn", "很", "very", "Usually placed before adjectives just to link them: \"wǒ hěn hǎo\" = I am good."),
+        ["xiexie"] = new("xièxie", "谢谢", "thank you", "The second \"xie\" is toneless (neutral tone)."),
+        ["zaijian"] = new("zàijiàn", "再见", "goodbye", "Literally \"again see\"."),
+        ["ma"] = new("ma", "吗", "(yes/no question word)", "Put ma at the end of a statement to turn it into a yes/no question. Neutral tone, so no tone mark."),
+        ["jiao"] = new("jiào", "叫", "to be called"),
+        ["shenme"] = new("shénme", "什么", "what"),
+        ["mingzi"] = new("míngzi", "名字", "name"),
+        ["shi"] = new("shì", "是", "to be (am / is / are)"),
+        ["de"] = new("de", "的", "(possessive) 's / my / your", "wǒ de = my, nǐ de = your. Neutral tone."),
+        ["ne"] = new("ne", "呢", "and ...? / what about ...?", "Bounce a question back: \"nǐ ne?\" = and you?"),
+        ["renshi"] = new("rènshi", "认识", "to get to know (someone)"),
+        ["gaoxing"] = new("gāoxìng", "高兴", "glad / happy"),
+        ["ye"] = new("yě", "也", "also / too", "Goes before the verb: \"wǒ yě shì ...\" = I am also ..."),
+        ["na"] = new("nǎ", "哪", "which"),
+        ["guo"] = new("guó", "国", "country"),
+        ["ren"] = new("rén", "人", "person"),
+        ["bu"] = new("bù", "不", "not", "bù becomes bú before a 4th-tone syllable: \"bú shì\" (am not)."),
+        ["zhu"] = new("zhù", "住", "to live (somewhere)"),
+        ["zai"] = new("zài", "在", "in / at"),
+        ["nar"] = new("nǎr", "哪儿", "where"),
+        ["zuo"] = new("zuò", "做", "to do / to make"),
+        ["gongzuo"] = new("gōngzuò", "工作", "work / job"),
+        ["xihuan"] = new("xǐhuan", "喜欢", "to like"),
+    };
+
+    public static readonly IReadOnlyDictionary<string, CountryEntry> Countries = new Dictionary<string, CountryEntry>
+    {
+        ["australia"] = new("Àodàlìyà", "澳大利亚", "Australia", "Australian"),
+        ["brazil"] = new("Bāxī", "巴西", "Brazil", "Brazilian"),
+        ["canada"] = new("Jiānádà", "加拿大", "Canada", "Canadian"),
+        ["china"] = new("Zhōngguó", "中国", "China", "Chinese"),
+        ["denmark"] = new("Dānmài", "丹麦", "Denmark", "Danish"),
+        ["finland"] = new("Fēnlán", "芬兰", "Finland", "Finnish"),
+        ["france"] = new("Fǎguó", "法国", "France", "French"),
+        ["germany"] = new("Déguó", "德国", "Germany", "German"),
+        ["india"] = new("Yìndù", "印度", "India", "Indian"),
+        ["italy"] = new("Yìdàlì", "意大利", "Italy", "Italian"),
+        ["japan"] = new("Rìběn", "日本", "Japan", "Japanese"),
+        ["mexico"] = new("Mòxīgē", "墨西哥", "Mexico", "Mexican"),
+        ["netherlands"] = new("Hélán", "荷兰", "the Netherlands", "Dutch"),
+        ["norway"] = new("Nuówēi", "挪威", "Norway", "Norwegian"),
+        ["poland"] = new("Bōlán", "波兰", "Poland", "Polish"),
+        ["korea"] = new("Hánguó", "韩国", "South Korea", "Korean"),
+        ["spain"] = new("Xībānyá", "西班牙", "Spain", "Spanish"),
+        ["sweden"] = new("Ruìdiǎn", "瑞典", "Sweden", "Swedish"),
+        ["uk"] = new("Yīngguó", "英国", "the UK", "British"),
+        ["usa"] = new("Měiguó", "美国", "the USA", "American"),
+    };
+
+    public static readonly IReadOnlyDictionary<string, VocabEntry> Occupations = new Dictionary<string, VocabEntry>
+    {
+        ["student"] = new("xuésheng", "学生", "student"),
+        ["teacher"] = new("lǎoshī", "老师", "teacher"),
+        ["doctor"] = new("yīshēng", "医生", "doctor"),
+        ["nurse"] = new("hùshi", "护士", "nurse"),
+        ["engineer"] = new("gōngchéngshī", "工程师", "engineer"),
+        ["programmer"] = new("chéngxùyuán", "程序员", "programmer"),
+        ["designer"] = new("shèjìshī", "设计师", "designer"),
+        ["lawyer"] = new("lǜshī", "律师", "lawyer"),
+        ["chef"] = new("chúshī", "厨师", "chef"),
+        ["accountant"] = new("kuàijì", "会计", "accountant"),
+        ["manager"] = new("jīnglǐ", "经理", "manager"),
+        ["salesperson"] = new("xiāoshòuyuán", "销售员", "salesperson"),
+        ["artist"] = new("yìshùjiā", "艺术家", "artist"),
+        ["musician"] = new("yīnyuèjiā", "音乐家", "musician"),
+        ["officeworker"] = new("zhíyuán", "职员", "office worker"),
+        ["owner"] = new("lǎobǎn", "老板", "business owner"),
+    };
+
+    public static readonly IReadOnlyDictionary<string, HobbyEntry> Hobbies = new Dictionary<string, HobbyEntry>
+    {
+        ["reading"] = new("kàn shū", "看书", "reading", "📚"),
+        ["music"] = new("tīng yīnyuè", "听音乐", "listening to music", "🎧"),
+        ["movies"] = new("kàn diànyǐng", "看电影", "watching movies", "🎬"),
+        ["sports"] = new("yùndòng", "运动", "doing sports", "🏋️"),
+        ["running"] = new("pǎobù", "跑步", "running", "🏃"),
+        ["swimming"] = new("yóuyǒng", "游泳", "swimming", "🏊"),
+        ["cooking"] = new("zuò fàn", "做饭", "cooking", "🍳"),
+        ["travel"] = new("lǚyóu", "旅游", "traveling", "✈️"),
+        ["drawing"] = new("huà huà", "画画", "drawing", "🎨"),
+        ["singing"] = new("chàng gē", "唱歌", "singing", "🎤"),
+        ["dancing"] = new("tiào wǔ", "跳舞", "dancing", "💃"),
+        ["gaming"] = new("wán yóuxì", "玩游戏", "playing games", "🎮"),
+        ["football"] = new("tī zúqiú", "踢足球", "playing football", "⚽"),
+        ["basketball"] = new("dǎ lánqiú", "打篮球", "playing basketball", "🏀"),
+        ["hiking"] = new("pá shān", "爬山", "hiking", "🥾"),
+        ["photography"] = new("pāi zhào", "拍照", "taking photos", "📷"),
+        ["shopping"] = new("guàngjiē", "逛街", "shopping", "🛍️"),
+        ["coffee"] = new("hē kāfēi", "喝咖啡", "drinking coffee", "☕"),
+    };
+
+    public static readonly IReadOnlyList<string> DislikeOrder =
+        ["shopping", "running", "dancing", "singing", "cooking", "hiking", "gaming", "swimming"];
+}

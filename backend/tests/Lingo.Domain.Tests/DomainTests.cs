@@ -1,0 +1,241 @@
+using Lingo.Domain.Common;
+using Lingo.Domain.Curriculum;
+using Lingo.Domain.Learner;
+using Lingo.Domain.Learning;
+
+namespace Lingo.Domain.Tests;
+
+public sealed class DomainTests
+{
+    private static readonly DateOnly Today = new(2026, 11, 29);
+
+    private static LearnerProfile SampleProfile(
+        string country = "sweden",
+        string? city = "Stockholm",
+        string occupation = "programmer",
+        string[]? hobbies = null) =>
+        LearnerProfile.Create(
+            Guid.NewGuid(),
+            "Arvid",
+            new DateOnly(1995, 4, 12),
+            "male",
+            country,
+            city,
+            occupation,
+            hobbies ?? ["reading", "music", "hiking"],
+            1,
+            Today);
+
+    [Fact]
+    public void Profile_EnforcesInvariants()
+    {
+        var p = SampleProfile();
+        Assert.Equal(31, p.AgeOn(Today));
+
+        Assert.Throws<DomainException>(() =>
+            LearnerProfile.Create(Guid.NewGuid(), "123", new DateOnly(1995, 1, 1), "male", "sweden", null, "student", ["reading", "music"], 1, Today));
+        Assert.Throws<DomainException>(() =>
+            LearnerProfile.Create(Guid.NewGuid(), "Arvid", new DateOnly(1995, 1, 1), "male", "sweden", null, "student", ["reading"], 1, Today));
+        Assert.Throws<DomainException>(() =>
+            LearnerProfile.Create(Guid.NewGuid(), "Arvid", new DateOnly(1995, 1, 1), "male", "mars", null, "student", ["reading", "music"], 1, Today));
+        Assert.Throws<DomainException>(() =>
+            LearnerProfile.Create(Guid.NewGuid(), "Arvid", new DateOnly(1995, 1, 1), "male", "sweden", null, "student", ["reading", "music"], 5, Today));
+    }
+
+    [Fact]
+    public void EveryLessonResolves_ForAllCountriesOccupationsAndHobbies()
+    {
+        var profiles = new List<LearnerProfile>
+        {
+            SampleProfile(),
+            SampleProfile(city: null, hobbies: ["coffee", "shopping"]),
+        };
+        profiles.AddRange(VocabLibrary.Countries.Keys.Select(c => SampleProfile(country: c)));
+        profiles.AddRange(VocabLibrary.Occupations.Keys.Select(o => SampleProfile(occupation: o)));
+        var hobbyKeys = VocabLibrary.Hobbies.Keys.ToList();
+        for (var i = 0; i < hobbyKeys.Count; i++)
+            profiles.Add(SampleProfile(hobbies: [hobbyKeys[i], hobbyKeys[(i + 1) % hobbyKeys.Count]]));
+
+        foreach (var profile in profiles)
+        {
+            for (var i = 0; i < CurriculumCatalog.Lessons.Count; i++)
+            {
+                var lesson = CurriculumCatalog.Lessons[i];
+                var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+                Assert.Equal(lesson.Sentences.Count, content.Sentences.Count);
+                foreach (var s in content.Sentences)
+                {
+                    Assert.DoesNotContain("{", s.English);
+                    Assert.DoesNotContain("{", s.Literal ?? "");
+                    Assert.True(s.Words.Count >= 2);
+                }
+
+                var steps = LessonSessionGenerator.BuildLessonSteps(i, profile, rng: new Random(42));
+                Assert.Contains(steps, s => s.Phase == "test" && s.Graded);
+                foreach (var step in steps)
+                {
+                    if (step.Type is "mcMeaning" or "mcPinyin" or "tone" or "mcSentence")
+                    {
+                        Assert.NotNull(step.Options);
+                        Assert.Contains(step.Answer, step.Options!);
+                        Assert.Equal(step.Options!.Count, step.Options.Distinct().Count());
+                        Assert.True(step.Options.Count >= 3);
+                    }
+                    if (step.Type == "build")
+                    {
+                        var available = step.Tiles!.Select(t => t.Pinyin).ToList();
+                        foreach (var expected in step.ExpectedOrder!)
+                        {
+                            var idx = available.IndexOf(expected);
+                            Assert.True(idx >= 0, $"Tile '{expected}' missing in {lesson.Id}");
+                            available.RemoveAt(idx);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void SentencesNeverUseWordsBeforeTheyAreTaught()
+    {
+        var profile = SampleProfile();
+        var known = new HashSet<string>();
+        foreach (var lesson in CurriculumCatalog.Lessons)
+        {
+            var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+            foreach (var item in content.NewItems.Concat(content.ReviewItems))
+                known.Add(item.Id);
+
+            foreach (var sentence in content.Sentences)
+            {
+                foreach (var w in sentence.Words)
+                    Assert.True(known.Contains(w.Id!), $"{sentence.Id} uses '{w.Pinyin}' ({w.Id}) before it is taught");
+            }
+        }
+    }
+
+    [Fact]
+    public void Personalization_HandlesToneSandhiArticlesAndFallbacks()
+    {
+        var swede = SampleProfile();
+        var s = PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b1-l6-s4")!, swede)!;
+        Assert.Equal("Wǒ bú shì Zhōngguórén.", s.Text);
+        Assert.Equal("I'm not Chinese.", s.English);
+
+        var chinese = SampleProfile(country: "china");
+        var s2 = PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b1-l6-s4")!, chinese)!;
+        Assert.Equal("Wǒ bú shì Měiguórén.", s2.Text);
+
+        var eng = SampleProfile(occupation: "engineer");
+        Assert.Equal("I'm an engineer.", PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b1-l7-s2")!, eng)!.English);
+
+        var noCity = SampleProfile(city: null);
+        Assert.Equal("Wǒ zhù zài Ruìdiǎn.", PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b1-l8-s2")!, noCity)!.Text);
+
+        Assert.Equal(5, PersonalizationService.IntroductionLines(swede).Count);
+    }
+
+    [Fact]
+    public void PinyinHelper_TonesAndVariants()
+    {
+        Assert.Equal([3, 3], PinyinHelper.GetToneNumbers("nǐ hǎo"));
+        Assert.Equal("Ruidianren", PinyinHelper.StripTones("Ruìdiǎnrén"));
+        Assert.Equal("lüshi", PinyinHelper.StripTones("lǜshī"));
+        Assert.Empty(PinyinHelper.GenerateToneVariants("ma"));
+
+        var variants = PinyinHelper.GenerateToneVariants("hǎo", 3, new Random(1));
+        Assert.Equal(3, variants.Count);
+        Assert.DoesNotContain("hǎo", variants);
+        Assert.All(variants, v => Assert.Equal("hao", PinyinHelper.StripTones(v)));
+    }
+
+    [Fact]
+    public void LearnerProgress_EnforcesUnlockPassThresholdAndDailyReviewGate()
+    {
+        var profile = SampleProfile();
+        var progress = LearnerProgress.Create(profile.UserId);
+
+        // Lesson 2 is locked until Lesson 1 passes
+        Assert.False(progress.IsLessonUnlocked("b1-l2"));
+        Assert.Throws<DomainException>(() => progress.EnsureCanStartLesson("b1-l2", Today));
+
+        // Failing Lesson 1 (< 80%) does not unlock Lesson 2 or grant XP
+        var fail = progress.CompleteLesson("b1-l1", 0.6, LessonSessionGenerator.SrsKeysForLesson(CurriculumCatalog.Lessons[0], profile), Today);
+        Assert.False(fail.Passed);
+        Assert.Equal(0, progress.Xp);
+        Assert.False(progress.IsLessonUnlocked("b1-l2"));
+
+        // Passing Lesson 1 unlocks Lesson 2, enrolls SRS items for tomorrow, bumps streak
+        var pass = progress.CompleteLesson("b1-l1", 0.9, LessonSessionGenerator.SrsKeysForLesson(CurriculumCatalog.Lessons[0], profile), Today);
+        Assert.True(pass.Passed);
+        Assert.True(pass.FirstTime);
+        Assert.True(progress.IsLessonUnlocked("b1-l2"));
+        Assert.Equal(1, progress.CurrentStreak(Today));
+        Assert.False(progress.IsReviewRequired(Today));
+
+        // Next day: review is required before starting Lesson 2
+        var tomorrow = Today.AddDays(1);
+        Assert.True(progress.IsReviewRequired(tomorrow));
+        Assert.Throws<DomainException>(() => progress.EnsureCanStartLesson("b1-l2", tomorrow));
+
+        // Completing daily review promotes items and unlocks Lesson 2
+        var reviewSteps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, tomorrow, rng: new Random(1));
+        Assert.NotEmpty(reviewSteps);
+        var answers = reviewSteps.Select((st, idx) => (st.SrsKey!, idx != 0, st.Type == "tone")).ToList();
+        var reviewOutcome = progress.CompleteDailyReview(answers, tomorrow);
+        Assert.Equal(reviewSteps.Count - 1, reviewOutcome.CorrectCount);
+        Assert.False(progress.IsReviewRequired(tomorrow));
+        Assert.Equal(2, progress.CurrentStreak(tomorrow));
+
+        // Missed item resets to box 1 (due in 1 day); passed item moves to box 2 (due in 2 days)
+        var missedItem = progress.ReviewItems.Single(r => r.ItemKey == answers[0].Item1);
+        var passedItem = progress.ReviewItems.Single(r => r.ItemKey == answers[1].Item1);
+        Assert.Equal(1, missedItem.LeitnerBox);
+        Assert.Equal(tomorrow.AddDays(1), missedItem.DueOn);
+        Assert.Equal(2, passedItem.LeitnerBox);
+        Assert.Equal(tomorrow.AddDays(2), passedItem.DueOn);
+    }
+
+    [Fact]
+    public void WeakWords_ExponentialDropoff_AndToneMissesExcluded()
+    {
+        var profile = SampleProfile();
+        var progress = LearnerProgress.Create(profile.UserId);
+        progress.CompleteLesson("b1-l1", 1.0, ["w:xiexie", "w:hao"], Today);
+
+        // Tone-only miss must NOT flag as weak word
+        progress.CompleteDailyReview([("w:hao", false, true)], Today.AddDays(1));
+        var hao = progress.ReviewItems.Single(r => r.ItemKey == "w:hao");
+        Assert.Equal(0, hao.WeakLevel);
+        Assert.Equal(0, hao.MeaningWrongCount);
+
+        // Meaning miss flags as weak level 1 (due immediately)
+        progress.RecordMeaningSignals(["w:xiexie"], [], Today);
+        var xiexie = progress.ReviewItems.Single(r => r.ItemKey == "w:xiexie");
+        Assert.Equal(1, xiexie.WeakLevel);
+        Assert.Equal(Today, xiexie.WeakDueOn);
+        Assert.Contains(progress.DueWeakWordItems(Today), r => r.ItemKey == "w:xiexie");
+
+        // Warmup is injected into Lesson 2
+        var l2Steps = LessonSessionGenerator.BuildLessonSteps(1, profile, dueWeakWordKeys: ["w:xiexie"], rng: new Random(1));
+        Assert.Contains(l2Steps, s => s.Phase == "warmup" && s.SrsKey == "w:xiexie");
+
+        // Exponential dropoff: +1d -> +3d -> +7d -> graduated (0)
+        progress.RecordMeaningSignals([], ["w:xiexie"], Today);
+        Assert.Equal(2, xiexie.WeakLevel);
+        Assert.Equal(Today.AddDays(1), xiexie.WeakDueOn);
+
+        progress.RecordMeaningSignals([], ["w:xiexie"], Today.AddDays(1));
+        Assert.Equal(3, xiexie.WeakLevel);
+        Assert.Equal(Today.AddDays(4), xiexie.WeakDueOn);
+
+        progress.RecordMeaningSignals([], ["w:xiexie"], Today.AddDays(4));
+        Assert.Equal(4, xiexie.WeakLevel);
+        Assert.Equal(Today.AddDays(11), xiexie.WeakDueOn);
+
+        progress.RecordMeaningSignals([], ["w:xiexie"], Today.AddDays(11));
+        Assert.Equal(0, xiexie.WeakLevel);
+        Assert.Null(xiexie.WeakDueOn);
+    }
+}

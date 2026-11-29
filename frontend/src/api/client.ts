@@ -1,0 +1,95 @@
+import type {
+  CompleteLessonResponse,
+  CompleteReviewResponse,
+  MeResponse,
+  PathResponse,
+  ProfileDto,
+  ProfileOptionsResponse,
+  ResolvedSentence,
+  SavedSessionDto,
+  SessionResponse,
+} from '../types';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (res.status === 204) return undefined as T;
+
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = await res.json();
+  } catch {
+    // empty body
+  }
+
+  if (!res.ok) {
+    let msg = (data?.detail as string) || (data?.title as string) || `Request failed (${res.status})`;
+    if (data?.errors && typeof data.errors === 'object') {
+      const first = Object.values(data.errors as Record<string, string[]>).flat()[0];
+      if (first) msg = first;
+    }
+    throw new ApiError(res.status, msg);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  me: () => request<MeResponse>('GET', '/api/auth/me'),
+  register: (username: string, password: string) =>
+    request<MeResponse>('POST', '/api/auth/register', { username, password }),
+  login: (username: string, password: string) =>
+    request<MeResponse>('POST', '/api/auth/login', { username, password }),
+  logout: () => request<{ ok: boolean }>('POST', '/api/auth/logout'),
+
+  profileOptions: () => request<ProfileOptionsResponse>('GET', '/api/catalog/options'),
+  saveProfile: (profile: ProfileDto) => request<ProfileDto>('PUT', '/api/profile', profile),
+  introduction: () => request<{ lines: ResolvedSentence[] }>('GET', '/api/profile/introduction'),
+
+  path: () => request<PathResponse>('GET', '/api/path'),
+  startLesson: (lessonId: string, testOnly = false) =>
+    request<SessionResponse>('GET', `/api/lessons/${encodeURIComponent(lessonId)}/session?testOnly=${testOnly}`),
+  completeLesson: (
+    lessonId: string,
+    score: number,
+    meaningMissedKeys: string[] = [],
+    meaningSucceededKeys: string[] = [],
+  ) =>
+    request<CompleteLessonResponse>('POST', `/api/lessons/${encodeURIComponent(lessonId)}/complete`, {
+      score,
+      meaningMissedKeys,
+      meaningSucceededKeys,
+    }),
+
+  startReview: () => request<SessionResponse>('GET', '/api/reviews/daily'),
+  completeReview: (
+    answers: { srsKey: string; correct: boolean; isToneOnly?: boolean }[],
+    extraMeaningMissedKeys: string[] = [],
+  ) =>
+    request<CompleteReviewResponse>('POST', '/api/reviews/daily/complete', {
+      answers,
+      extraMeaningMissedKeys,
+    }),
+
+  getSavedSession: (lessonId: string) =>
+    request<SavedSessionDto>('GET', `/api/sessions/${encodeURIComponent(lessonId)}`),
+  saveSession: (lessonId: string, payload: Omit<SavedSessionDto, 'lessonId'>) =>
+    request<{ ok: boolean }>('PUT', `/api/sessions/${encodeURIComponent(lessonId)}`, payload),
+  discardSession: (lessonId: string) =>
+    request<{ ok: boolean }>('DELETE', `/api/sessions/${encodeURIComponent(lessonId)}`),
+
+  resetProgress: () => request<{ ok: boolean }>('POST', '/api/progress/reset'),
+};
