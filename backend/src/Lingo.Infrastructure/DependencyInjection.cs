@@ -24,8 +24,10 @@ public static class DependencyInjection
         }
         else
         {
-            var connStr = configuration.GetConnectionString("Default")
+            var rawConn = Environment.GetEnvironmentVariable("DATABASE_URL")
+                ?? configuration.GetConnectionString("Default")
                 ?? "Host=localhost;Port=5433;Database=lingo;Username=lingo;Password=lingo_dev_password";
+            var connStr = NormalizePostgresConnectionString(rawConn);
             services.AddDbContext<LingoDbContext>(opt =>
                 opt.UseNpgsql(connStr).UseSnakeCaseNamingConvention());
         }
@@ -77,5 +79,32 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Converts a standard PostgreSQL URI (e.g. Neon's postgresql://user:pass@host/db?sslmode=require)
+    /// into an Npgsql key-value connection string, or returns key-value strings unchanged.
+    /// </summary>
+    public static string NormalizePostgresConnectionString(string input)
+    {
+        var trimmed = input.Trim();
+        if (!trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmed;
+        }
+
+        var uri = new Uri(trimmed);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = uri.AbsolutePath.TrimStart('/'),
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+            SslMode = Npgsql.SslMode.Require,
+        };
+        return builder.ConnectionString;
     }
 }

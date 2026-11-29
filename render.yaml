@@ -7,7 +7,7 @@ services:
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
-      - key: ConnectionStrings__Default
+      - key: DATABASE_URL
         sync: false
       - key: INVITE_CODE
         sync: false
