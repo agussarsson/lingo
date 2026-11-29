@@ -42,7 +42,8 @@ export function AuthPage() {
       <div className="text-center mb-6">
         <div className="text-5xl mb-1 animate-celebrate">🧱</div>
         <h1 className="text-3xl font-extrabold text-accent tracking-tight">Lingo</h1>
-        <p className="text-muted max-w-sm mx-auto mt-1">
+        <p className="text-xs font-bold uppercase tracking-widest text-muted mt-0.5">The Pīnyīn Path</p>
+        <p className="text-muted max-w-sm mx-auto mt-2">
           Learn Mandarin one building block at a time — starting with words about you.
         </p>
       </div>
