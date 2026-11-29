@@ -47,7 +47,7 @@ public static partial class PersonalizationService
         ["?"] = "？",
     };
 
-    private static readonly HashSet<string> PersonalKinds = ["country", "nat", "job", "hobby", "self"];
+    private static readonly HashSet<string> PersonalKinds = ["country", "nat", "job", "hobby", "self", "age", "month", "day", "bday"];
 
     public static ResolvedItem? GetItem(string id, LearnerProfile profile)
     {
@@ -69,6 +69,10 @@ public static partial class PersonalizationService
                 new(id, kind, j.Pinyin, j.Hanzi, j.English, WithArticle(j.English), personal),
             "hobby" when VocabLibrary.Hobbies.TryGetValue(key, out var h) =>
                 new(id, kind, h.Pinyin, h.Hanzi, h.English, h.English, personal, Emoji: h.Emoji),
+            "age" when int.TryParse(key, out var age) && age is >= 1 and <= 99 => BuildAgeItem(id, age),
+            "month" when int.TryParse(key, out var m) && m is >= 1 and <= 12 => BuildMonthItem(id, m),
+            "day" when int.TryParse(key, out var d) && d is >= 1 and <= 31 => BuildDayItem(id, d),
+            "bday" when TryParseMonthDay(key, out var bm, out var bd) => BuildBirthdayItem(id, bm, bd),
             "self" when key == "name" && !string.IsNullOrWhiteSpace(profile.FirstName) =>
                 new(id, kind, profile.FirstName, profile.FirstName, "your name", profile.FirstName, true, NoQuiz: true,
                     Note: "Names stay as they are — just say yours!"),
@@ -79,9 +83,47 @@ public static partial class PersonalizationService
         };
     }
 
+    private static ResolvedItem BuildAgeItem(string id, int age)
+    {
+        var n = ChineseNumberConverter.ToChinese(age);
+        return new(id, "age", n.Pinyin, n.Hanzi, $"{age}", $"{age}", Personal: true,
+            Note: age >= 11 ? $"{age} in Mandarin is built directly from the tens and ones: {n.Pinyin}." : null);
+    }
+
+    private static ResolvedItem BuildMonthItem(string id, int month)
+    {
+        var m = ChineseNumberConverter.Month(month);
+        return new(id, "month", m.Pinyin, m.Hanzi, m.English, m.English, Personal: true,
+            Note: $"Month {month} + yuè = {m.English}.");
+    }
+
+    private static ResolvedItem BuildDayItem(string id, int day)
+    {
+        var d = ChineseNumberConverter.DayOfMonth(day);
+        return new(id, "day", d.Pinyin, d.Hanzi, d.English, d.English, Personal: true,
+            Note: $"Day {day} + hào = {d.English}.");
+    }
+
+    private static ResolvedItem BuildBirthdayItem(string id, int month, int day)
+    {
+        var b = ChineseNumberConverter.Birthday(new DateOnly(2000, month, day));
+        return new(id, "bday", b.Pinyin, b.Hanzi, b.English, b.English, Personal: true,
+            Note: "Mandarin dates always go big-to-small: month first, then day.");
+    }
+
+    private static bool TryParseMonthDay(string key, out int month, out int day)
+    {
+        month = day = 0;
+        var parts = key.Split('-');
+        return parts.Length == 2
+            && int.TryParse(parts[0], out month) && month is >= 1 and <= 12
+            && int.TryParse(parts[1], out day) && day is >= 1 and <= 31;
+    }
+
     public static string? ResolveSlot(string slot, LearnerProfile profile)
     {
         var otherCountry = profile.CountryCode == "china" ? "usa" : "china";
+        var age = Math.Clamp(profile.AgeOn(DateOnly.FromDateTime(DateTime.UtcNow)) ?? 25, 1, 99);
         return slot switch
         {
             "name" => "self:name",
@@ -95,6 +137,10 @@ public static partial class PersonalizationService
             "hobby2" => profile.HobbyCodes.Count > 1 ? $"hobby:{profile.HobbyCodes[1]}" : null,
             "hobby3" => profile.HobbyCodes.Count > 2 ? $"hobby:{profile.HobbyCodes[2]}" : null,
             "dislike" => PickDislike(profile),
+            "age" => $"age:{age}",
+            "birthMonth" => $"month:{profile.Birthday.Month}",
+            "birthDay" => $"day:{profile.Birthday.Day}",
+            "birthday" => $"bday:{profile.Birthday.Month:D2}-{profile.Birthday.Day:D2}",
             _ => null
         };
     }
@@ -181,6 +227,10 @@ public static partial class PersonalizationService
             "country" or "nat" => VocabLibrary.Countries.Keys,
             "job" => VocabLibrary.Occupations.Keys,
             "hobby" => VocabLibrary.Hobbies.Keys,
+            "age" => ["18", "22", "27", "34", "41", "53"],
+            "month" => Enumerable.Range(1, 12).Select(m => m.ToString()),
+            "day" => ["3", "7", "14", "19", "22", "28"],
+            "bday" => ["01-15", "03-08", "06-21", "09-10", "11-05"],
             _ => []
         };
 

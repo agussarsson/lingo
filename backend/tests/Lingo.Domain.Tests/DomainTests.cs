@@ -238,4 +238,33 @@ public sealed class DomainTests
         Assert.Equal(0, xiexie.WeakLevel);
         Assert.Null(xiexie.WeakDueOn);
     }
+
+    [Fact]
+    public void ChineseNumberConverter_HandlesNumbersMonthsDaysAndBirthdays()
+    {
+        Assert.Equal("yī", ChineseNumberConverter.ToChinese(1).Pinyin);
+        Assert.Equal("shí", ChineseNumberConverter.ToChinese(10).Pinyin);
+        Assert.Equal("shí'èr", ChineseNumberConverter.ToChinese(12).Pinyin);
+        Assert.Equal("èrshí", ChineseNumberConverter.ToChinese(20).Pinyin);
+        Assert.Equal("sānshíyī", ChineseNumberConverter.ToChinese(31).Pinyin);
+        Assert.Equal("jiǔshíjiǔ", ChineseNumberConverter.ToChinese(99).Pinyin);
+
+        for (var n = 1; n <= 99; n++)
+        {
+            var res = ChineseNumberConverter.ToChinese(n);
+            Assert.False(string.IsNullOrWhiteSpace(res.Pinyin));
+            Assert.False(string.IsNullOrWhiteSpace(res.Hanzi));
+        }
+
+        var bday = ChineseNumberConverter.Birthday(new DateOnly(1995, 4, 12));
+        Assert.Equal("sì yuè shí'èr hào", bday.Pinyin);
+        Assert.Equal("四月十二号", bday.Hanzi);
+        Assert.Equal("April 12", bday.English);
+
+        // Verify Block 2 personalized sentences resolve with real age & birthday
+        var profile = SampleProfile();
+        var s = PersonalizationService.ResolveSentence(CurriculumCatalog.FindSentence("b2-l7-s4")!, profile)!;
+        Assert.Equal("Wǒ shì Ruìdiǎnrén, wǒ de shēngrì shì sì yuè shí'èr hào.", s.Text);
+        Assert.Equal("I'm Swedish, and my birthday is April 12.", s.English);
+    }
 }

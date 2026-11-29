@@ -34,6 +34,28 @@ public static class VocabLibrary
         ["zuo"] = new("zuò", "做", "to do / to make"),
         ["gongzuo"] = new("gōngzuò", "工作", "work / job"),
         ["xihuan"] = new("xǐhuan", "喜欢", "to like"),
+        // Block 2 — Numbers, age & birthday
+        ["yi"] = new("yī", "一", "one (1)"),
+        ["er"] = new("èr", "二", "two (2)"),
+        ["san"] = new("sān", "三", "three (3)"),
+        ["si"] = new("sì", "四", "four (4)"),
+        ["wu"] = new("wǔ", "五", "five (5)"),
+        ["liu"] = new("liù", "六", "six (6)"),
+        ["qi"] = new("qī", "七", "seven (7)"),
+        ["ba"] = new("bā", "八", "eight (8)"),
+        ["jiu"] = new("jiǔ", "九", "nine (9)"),
+        ["shi10"] = new("shí", "十", "ten (10)", "2nd tone (rising) — different from shì (4th tone, to be)."),
+        ["shiyi"] = new("shíyī", "十一", "eleven (11)", "Literally 10 + 1. Numbers 11–19 all follow shí + digit."),
+        ["ershi"] = new("èrshí", "二十", "twenty (20)", "Literally 2 × 10. Tens all follow digit + shí."),
+        ["duo"] = new("duō", "多", "how / many", "Combined with dà (big): duō dà = how old?"),
+        ["da"] = new("dà", "大", "big / old"),
+        ["sui"] = new("suì", "岁", "years old", "No need for shì (to be): just say \"wǒ 31 suì\"!"),
+        ["jinnian"] = new("jīnnián", "今年", "this year"),
+        ["yue"] = new("yuè", "月", "month", "Months are simply number + yuè: yī yuè = January, sì yuè = April."),
+        ["hao_day"] = new("hào", "号", "day (of month)", "4th tone — different from hǎo (3rd tone, good)."),
+        ["shengri"] = new("shēngrì", "生日", "birthday", "Literally \"birth day\"."),
+        ["jintian"] = new("jīntiān", "今天", "today"),
+        ["ji"] = new("jǐ", "几", "which / how many (small number)", "Used for dates: \"jǐ yuè jǐ hào?\" = what month and day?"),
     };
 
     public static readonly IReadOnlyDictionary<string, CountryEntry> Countries = new Dictionary<string, CountryEntry>
