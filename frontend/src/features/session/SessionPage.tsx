@@ -45,6 +45,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
   const sessionKey = mode === 'lesson' && lessonId ? lessonId : '__review__';
   const forceRestart = searchParams.get('restart') === '1';
+  const startTestOnly = searchParams.get('testOnly') === '1';
 
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [queue, setQueue] = useState<QueuedStep[]>([]);
@@ -137,10 +138,10 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   }
 
   useEffect(() => {
-    load(false, forceRestart);
+    load(startTestOnly, forceRestart || startTestOnly);
     return () => stopAudio();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, lessonId, forceRestart]);
+  }, [mode, lessonId, forceRestart, startTestOnly]);
 
   async function finish(finalResults: GradedResult[]) {
     stopAudio();
@@ -322,6 +323,15 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           <button type="button" onClick={() => load(true, true)} className="btn-primary w-full py-3.5 cursor-pointer">
             Retry the test
           </button>
+          {lessonId && (
+            <button
+              type="button"
+              onClick={() => navigate(`/lesson/${lessonId}/cheatsheet?from=fail`)}
+              className="btn-secondary w-full py-3.5 cursor-pointer"
+            >
+              📖 Review cheat sheet
+            </button>
+          )}
           <button type="button" onClick={() => load(false, true)} className="btn-secondary w-full py-3.5 cursor-pointer">
             Redo the whole lesson
           </button>
@@ -365,6 +375,15 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
         {lessonOutcome.isIntroSummary && (
           <button type="button" onClick={() => navigate('/intro')} className="btn-primary w-full py-3.5 cursor-pointer">
             Hear your self-introduction
+          </button>
+        )}
+        {lessonId && (
+          <button
+            type="button"
+            onClick={() => navigate(`/lesson/${lessonId}/cheatsheet`)}
+            className="btn-secondary w-full py-3 cursor-pointer"
+          >
+            📖 View cheat sheet
           </button>
         )}
         <button

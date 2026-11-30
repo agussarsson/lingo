@@ -298,5 +298,10 @@ public sealed class DomainTests
         var stepsWithRefresh = LessonSessionGenerator.BuildLessonSteps(
             b3Idx, profile, refreshWordKeys: ["w:zaijian", "w:mingzi"], rng: new Random(3));
         Assert.Contains(stepsWithRefresh, s => s.Phase == "warmup" && (s.SrsKey == "w:zaijian" || s.SrsKey == "w:mingzi"));
+
+        // Words lesson test checks BOTH directions: English -> Pinyin (mcPinyin) AND Pinyin -> English (mcMeaning)
+        var l1Test = LessonSessionGenerator.BuildLessonSteps(0, profile, testOnly: true, rng: new Random(1));
+        Assert.Contains(l1Test, s => s.Phase == "test" && s.Type == "mcPinyin");
+        Assert.Contains(l1Test, s => s.Phase == "test" && s.Type == "mcMeaning");
     }
 }

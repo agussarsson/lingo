@@ -294,6 +294,14 @@ api.MapGet("/path", async (ClaimsPrincipal principal, LearningAppService learnin
     Results.Ok(await learning.GetPathAsync(GetUserId(principal), ct)))
     .RequireAuthorization();
 
+api.MapGet("/lessons/{lessonId}/cheatsheet", async (
+    string lessonId,
+    ClaimsPrincipal principal,
+    LearningAppService learning,
+    CancellationToken ct) =>
+    Results.Ok(await learning.GetCheatSheetAsync(GetUserId(principal), lessonId, ct)))
+    .RequireAuthorization();
+
 api.MapGet("/lessons/{lessonId}/session", async (
     string lessonId,
     bool? testOnly,

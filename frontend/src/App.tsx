@@ -7,6 +7,7 @@ import { HomePage } from './features/home/HomePage';
 import { SessionPage } from './features/session/SessionPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntroPage } from './features/settings/IntroPage';
+import { CheatSheetPage } from './features/cheatsheet/CheatSheetPage';
 
 export function App() {
   const { data: me, isLoading, error } = useQuery({
@@ -51,6 +52,10 @@ export function App() {
         <Route
           path="/"
           element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <HomePage />}
+        />
+        <Route
+          path="/lesson/:lessonId/cheatsheet"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <CheatSheetPage />}
         />
         <Route
           path="/lesson/:lessonId"

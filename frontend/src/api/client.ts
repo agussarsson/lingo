@@ -1,4 +1,5 @@
 import type {
+  CheatSheetResponse,
   CompleteLessonResponse,
   CompleteReviewResponse,
   MeResponse,
@@ -61,6 +62,8 @@ export const api = {
   introduction: () => request<{ lines: ResolvedSentence[] }>('GET', '/api/profile/introduction'),
 
   path: () => request<PathResponse>('GET', '/api/path'),
+  cheatSheet: (lessonId: string) =>
+    request<CheatSheetResponse>('GET', `/api/lessons/${encodeURIComponent(lessonId)}/cheatsheet`),
   startLesson: (lessonId: string, testOnly = false) =>
     request<SessionResponse>('GET', `/api/lessons/${encodeURIComponent(lessonId)}/session?testOnly=${testOnly}`),
   completeLesson: (

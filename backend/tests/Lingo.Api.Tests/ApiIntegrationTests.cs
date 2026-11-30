@@ -84,8 +84,15 @@ public sealed class ApiIntegrationTests
         Assert.Equal("b1-l1", path!.NextLessonId);
         Assert.False(path.ReviewRequired);
 
-        // Trying locked Lesson 2 returns 409 Conflict
+        // Trying locked Lesson 2 returns 409 Conflict (both session and cheat sheet)
         Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync("/api/lessons/b1-l2/session")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync("/api/lessons/b1-l2/cheatsheet")).StatusCode);
+
+        // Unlocked Lesson 1 cheat sheet returns resolved words & sentences
+        var cs = await client.GetFromJsonAsync<CheatSheetResponse>("/api/lessons/b1-l1/cheatsheet");
+        Assert.NotNull(cs);
+        Assert.NotEmpty(cs!.Words);
+        Assert.NotEmpty(cs.Sentences);
 
         // 5. Start Lesson 1, pause mid-way (auto-save), verify path shows paused state & Lesson 2 stays locked
         var session = await client.GetFromJsonAsync<SessionResponse>("/api/lessons/b1-l1/session");

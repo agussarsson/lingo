@@ -212,6 +212,30 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         return new IntroductionResponse(PersonalizationService.IntroductionLines(profile));
     }
 
+    public async Task<CheatSheetResponse> GetCheatSheetAsync(Guid userId, string lessonId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var lesson = CurriculumCatalog.FindLesson(lessonId)
+            ?? throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
+
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        if (!progress.IsLessonUnlocked(lessonId))
+            throw new DomainException("lesson_locked", "Finish the previous lesson first.");
+
+        var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+        var words = content.NewItems.Count > 0
+            ? content.NewItems
+            : content.ReviewItems;
+
+        return new CheatSheetResponse(
+            lesson.Id,
+            lesson.Title,
+            lesson.Kind.ToString().ToLowerInvariant(),
+            progress.IsLessonCompleted(lessonId),
+            words,
+            content.Sentences);
+    }
+
     public async Task ResetProgressAsync(Guid userId, CancellationToken ct = default)
     {
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);

@@ -258,44 +258,56 @@ export function HomePage() {
 
                   return (
                     <li key={lesson.id} className="animate-enter-up" style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}>
-                      <button
-                        type="button"
-                        disabled={locked}
-                        onClick={() => {
-                          if (current && path.reviewRequired) {
-                            navigate('/review');
-                            return;
-                          }
-                          navigate(`/lesson/${lesson.id}`);
-                        }}
-                        className={`w-full flex items-center gap-3 p-3.5 rounded-[10px] border-2 text-left transition ${
-                          current
-                            ? 'lesson-row-current hover:-translate-y-0.5 hover:shadow-sm cursor-pointer'
-                            : done
-                            ? 'lesson-row-default hover:-translate-y-0.5 cursor-pointer'
-                            : 'lesson-row-default opacity-45 cursor-default'
-                        }`}
-                      >
-                        <span
-                          style={
-                            done
-                              ? { backgroundColor: 'var(--jade)', color: '#fff' }
-                              : current
-                              ? { backgroundColor: 'var(--accent)', color: '#fff' }
-                              : { backgroundColor: 'var(--surface-subtle)', color: 'var(--muted)' }
-                          }
-                          className="w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none"
+                      <div className="flex items-stretch gap-2">
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => {
+                            if (current && path.reviewRequired) {
+                              navigate('/review');
+                              return;
+                            }
+                            navigate(`/lesson/${lesson.id}`);
+                          }}
+                          className={`flex-1 flex items-center gap-3 p-3.5 rounded-[10px] border-2 text-left transition ${
+                            current
+                              ? 'lesson-row-current hover:-translate-y-0.5 hover:shadow-sm cursor-pointer'
+                              : done
+                              ? 'lesson-row-default hover:-translate-y-0.5 cursor-pointer'
+                              : 'lesson-row-default opacity-45 cursor-default'
+                          }`}
                         >
-                          {done ? '✓' : current ? '▶' : '🔒'}
-                        </span>
-                        <span className="flex-1">
-                          <span className="block font-semibold">{lesson.title}</span>
-                          <span className="block text-xs text-muted">{KIND_LABEL[lesson.kind]}</span>
-                        </span>
-                        {done && lesson.bestScore != null && (
-                          <span className="text-xs font-bold text-jade">{Math.round(lesson.bestScore * 100)}%</span>
+                          <span
+                            style={
+                              done
+                                ? { backgroundColor: 'var(--jade)', color: '#fff' }
+                                : current
+                                ? { backgroundColor: 'var(--accent)', color: '#fff' }
+                                : { backgroundColor: 'var(--surface-subtle)', color: 'var(--muted)' }
+                            }
+                            className="w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none"
+                          >
+                            {done ? '✓' : current ? '▶' : '🔒'}
+                          </span>
+                          <span className="flex-1">
+                            <span className="block font-semibold">{lesson.title}</span>
+                            <span className="block text-xs text-muted">{KIND_LABEL[lesson.kind]}</span>
+                          </span>
+                          {done && lesson.bestScore != null && (
+                            <span className="text-xs font-bold text-jade">{Math.round(lesson.bestScore * 100)}%</span>
+                          )}
+                        </button>
+                        {done && (
+                          <Link
+                            to={`/lesson/${lesson.id}/cheatsheet`}
+                            title="Cheat sheet"
+                            aria-label={`Cheat sheet for ${lesson.title}`}
+                            className="btn-secondary px-3 grid place-items-center text-base flex-none"
+                          >
+                            📖
+                          </Link>
                         )}
-                      </button>
+                      </div>
                     </li>
                   );
                 })}
