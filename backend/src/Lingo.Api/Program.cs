@@ -113,7 +113,7 @@ else
     app.UseHsts();
 }
 
-// Security headers on every response
+// Security headers + API cache control + defense-in-depth CSRF origin check
 app.Use(async (ctx, next) =>
 {
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -122,12 +122,56 @@ app.Use(async (ctx, next) =>
     ctx.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     ctx.Response.Headers["Content-Security-Policy"] =
         "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline'; " +
+        "script-src 'self'; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
         "font-src 'self' https://fonts.gstatic.com; " +
         "img-src 'self' data:; " +
         "connect-src 'self'; " +
+        "object-src 'none'; " +
+        "form-action 'self'; " +
         "base-uri 'self'; frame-ancestors 'none'";
+
+    var isApi = ctx.Request.Path.StartsWithSegments("/api");
+    if (isApi)
+    {
+        ctx.Response.Headers["Cache-Control"] = "no-store";
+
+        var isMutation = HttpMethods.IsPost(ctx.Request.Method) ||
+                         HttpMethods.IsPut(ctx.Request.Method) ||
+                         HttpMethods.IsPatch(ctx.Request.Method) ||
+                         HttpMethods.IsDelete(ctx.Request.Method);
+        if (isMutation)
+        {
+            var fetchSite = ctx.Request.Headers["Sec-Fetch-Site"].ToString();
+            if (string.Equals(fetchSite, "cross-site", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "csrf_blocked",
+                    Detail = "Cross-site requests are not allowed.",
+                });
+                return;
+            }
+
+            var origin = ctx.Request.Headers.Origin.ToString();
+            if (!string.IsNullOrEmpty(origin) &&
+                (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri) ||
+                 !string.Equals(originUri.Authority, ctx.Request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "csrf_blocked",
+                    Detail = "Cross-origin requests are not allowed.",
+                });
+                return;
+            }
+        }
+    }
+
     await next();
 });
 
@@ -437,8 +481,21 @@ api.MapGet("/sessions/{lessonId}", async (string lessonId, ClaimsPrincipal princ
     return saved is null ? Results.NotFound() : Results.Ok(saved);
 }).RequireAuthorization();
 
-api.MapPut("/sessions/{lessonId}", async (string lessonId, SaveSessionRequest req, ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
+api.MapPut("/sessions/{lessonId}", async (
+    string lessonId,
+    SaveSessionRequest req,
+    IValidator<SaveSessionRequest> validator,
+    ClaimsPrincipal principal,
+    LearningAppService learning,
+    CancellationToken ct) =>
 {
+    if (string.IsNullOrWhiteSpace(lessonId) || lessonId.Length > 32)
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["lessonId"] = ["Invalid lesson id."] });
+
+    var validation = await validator.ValidateAsync(req, ct);
+    if (!validation.IsValid)
+        return Results.ValidationProblem(validation.ToDictionary());
+
     await learning.SaveSessionAsync(GetUserId(principal), lessonId, req, ct);
     return Results.Ok(new { ok = true });
 }).RequireAuthorization();

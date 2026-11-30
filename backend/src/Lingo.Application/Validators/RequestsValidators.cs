@@ -68,3 +68,20 @@ public sealed class CompleteReviewRequestValidator : AbstractValidator<CompleteR
         RuleFor(x => x.Answers).NotNull();
     }
 }
+
+public sealed class SaveSessionRequestValidator : AbstractValidator<SaveSessionRequest>
+{
+    public SaveSessionRequestValidator()
+    {
+        RuleFor(x => x.Mode)
+            .NotEmpty()
+            .Must(m => m is "lesson" or "review")
+            .WithMessage("Mode must be lesson or review.");
+
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(120);
+        RuleFor(x => x.CurrentIndex).GreaterThanOrEqualTo(0);
+        RuleFor(x => x.TotalSteps).InclusiveBetween(0, 200);
+        RuleFor(x => x.QueueJson).NotNull().MaximumLength(200_000);
+        RuleFor(x => x.ResultsJson).NotNull().MaximumLength(50_000);
+    }
+}
