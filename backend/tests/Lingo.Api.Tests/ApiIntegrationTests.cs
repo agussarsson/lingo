@@ -191,4 +191,39 @@ public sealed class ApiIntegrationTests
         Assert.Contains(events, e => e.EventType == "account_created" && e.Username == "locktest");
         Assert.Contains(events, e => e.EventType == "account_locked" && e.Username == "locktest");
     }
+
+    [Fact]
+    public async Task LoginInputValidation_AndChangePasswordSecurity()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        // Oversized or empty login payloads rejected with 400 before hashing
+        var emptyLogin = await client.PostAsJsonAsync("/api/auth/login", new AuthRequest("", ""));
+        Assert.Equal(HttpStatusCode.BadRequest, emptyLogin.StatusCode);
+
+        var hugeLogin = await client.PostAsJsonAsync("/api/auth/login", new AuthRequest("user", new string('a', 250)));
+        Assert.Equal(HttpStatusCode.BadRequest, hugeLogin.StatusCode);
+
+        // Register & verify change-password rejects wrong current password
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("pwuser", "initialpass1"));
+        Assert.Equal(HttpStatusCode.Created, reg.StatusCode);
+
+        var badChange = await client.PostAsJsonAsync("/api/auth/change-password",
+            new ChangePasswordRequest("wrongcurrent", "newstrongpass2"));
+        Assert.Equal(HttpStatusCode.BadRequest, badChange.StatusCode);
+
+        // Valid password change succeeds & new password works on fresh login
+        var okChange = await client.PostAsJsonAsync("/api/auth/change-password",
+            new ChangePasswordRequest("initialpass1", "newstrongpass2"));
+        Assert.Equal(HttpStatusCode.OK, okChange.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
+
+        var freshClient = CreateClientWithCookies(factory);
+        var oldPwLogin = await freshClient.PostAsJsonAsync("/api/auth/login", new AuthRequest("pwuser", "initialpass1"));
+        Assert.Equal(HttpStatusCode.Unauthorized, oldPwLogin.StatusCode);
+
+        var newPwLogin = await freshClient.PostAsJsonAsync("/api/auth/login", new AuthRequest("pwuser", "newstrongpass2"));
+        Assert.Equal(HttpStatusCode.OK, newPwLogin.StatusCode);
+    }
 }

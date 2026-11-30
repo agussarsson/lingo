@@ -20,6 +20,24 @@ public sealed class AuthRequestValidator : AbstractValidator<AuthRequest>
     }
 }
 
+public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(x => x.CurrentPassword)
+            .NotEmpty()
+            .MaximumLength(200);
+
+        RuleFor(x => x.NewPassword)
+            .NotEmpty()
+            .MinimumLength(8)
+            .MaximumLength(200)
+            .WithMessage("New password must be at least 8 characters.")
+            .NotEqual(x => x.CurrentPassword)
+            .WithMessage("New password must be different from your current password.");
+    }
+}
+
 public sealed class ProfileDtoValidator : AbstractValidator<ProfileDto>
 {
     public ProfileDtoValidator()

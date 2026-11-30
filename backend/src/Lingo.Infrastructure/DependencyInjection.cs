@@ -16,7 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddLingoInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
-        Action<DbContextOptionsBuilder>? customDbOptions = null)
+        Action<DbContextOptionsBuilder>? customDbOptions = null,
+        bool isProduction = false)
     {
         if (customDbOptions is not null)
         {
@@ -47,17 +48,23 @@ public static class DependencyInjection
         .AddEntityFrameworkStores<LingoDbContext>()
         .AddSignInManager();
 
+        services.Configure<SecurityStampValidatorOptions>(opt =>
+        {
+            opt.ValidationInterval = TimeSpan.FromMinutes(15);
+        });
+
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
             .AddCookie(IdentityConstants.ApplicationScheme, opt =>
             {
                 opt.Cookie.Name = "lingo_session";
                 opt.Cookie.HttpOnly = true;
-                opt.Cookie.SameSite = SameSiteMode.Lax;
-                opt.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                opt.Cookie.SameSite = SameSiteMode.Strict;
+                opt.Cookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
                 opt.ExpireTimeSpan = TimeSpan.FromDays(30);
                 opt.SlidingExpiration = true;
                 opt.Events = new CookieAuthenticationEvents
                 {
+                    OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync,
                     OnRedirectToLogin = ctx =>
                     {
                         ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;

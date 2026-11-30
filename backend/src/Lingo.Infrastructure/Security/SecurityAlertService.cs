@@ -121,6 +121,14 @@ public sealed class SecurityAlertService(
     private async Task SendAlertIfNotCoolingDownAsync(string key, string subject, string body, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
+        if (Cooldowns.Count > 1000)
+        {
+            foreach (var kv in Cooldowns)
+            {
+                if (now - kv.Value >= CooldownWindow)
+                    Cooldowns.TryRemove(kv.Key, out _);
+            }
+        }
         if (Cooldowns.TryGetValue(key, out var lastSent) && now - lastSent < CooldownWindow)
             return;
         Cooldowns[key] = now;

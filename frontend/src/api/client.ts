@@ -57,6 +57,8 @@ export const api = {
     request<MeResponse>('POST', '/api/auth/register', { username, password, inviteCode: inviteCode || null }),
   login: (username: string, password: string) =>
     request<MeResponse>('POST', '/api/auth/login', { username, password }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('POST', '/api/auth/change-password', { currentPassword, newPassword }),
   logout: () => request<{ ok: boolean }>('POST', '/api/auth/logout'),
 
   profileOptions: () => request<ProfileOptionsResponse>('GET', '/api/catalog/options'),
