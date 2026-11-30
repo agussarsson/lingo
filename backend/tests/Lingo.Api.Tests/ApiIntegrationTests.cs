@@ -226,4 +226,44 @@ public sealed class ApiIntegrationTests
         var newPwLogin = await freshClient.PostAsJsonAsync("/api/auth/login", new AuthRequest("pwuser", "newstrongpass2"));
         Assert.Equal(HttpStatusCode.OK, newPwLogin.StatusCode);
     }
+
+    [Fact]
+    public async Task SecurityHeaders_CsrfOriginBlocking_AndSessionPayloadLimits()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        // 1. Strict CSP (no unsafe-inline in script-src) & Cache-Control: no-store on /api/*
+        var health = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        var csp = string.Join(" ", health.Headers.GetValues("Content-Security-Policy"));
+        Assert.Contains("script-src 'self';", csp);
+        Assert.Contains("object-src 'none';", csp);
+        Assert.True(health.Headers.CacheControl?.NoStore);
+
+        // 2. Cross-site Sec-Fetch-Site and mismatched Origin blocked with 403 on mutations
+        using var crossSiteReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new AuthRequest("anyone", "password123"))
+        };
+        crossSiteReq.Headers.Add("Sec-Fetch-Site", "cross-site");
+        var crossSiteRes = await client.SendAsync(crossSiteReq);
+        Assert.Equal(HttpStatusCode.Forbidden, crossSiteRes.StatusCode);
+
+        using var badOriginReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new AuthRequest("anyone", "password123"))
+        };
+        badOriginReq.Headers.Add("Origin", "https://evil.example");
+        var badOriginRes = await client.SendAsync(badOriginReq);
+        Assert.Equal(HttpStatusCode.Forbidden, badOriginRes.StatusCode);
+
+        // 3. Oversized PUT /api/sessions/{lessonId} rejected with 400
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("sessuser", "strongpass123"));
+        Assert.Equal(HttpStatusCode.Created, reg.StatusCode);
+
+        var hugeSession = await client.PutAsJsonAsync("/api/sessions/b1-l1",
+            new SaveSessionRequest("lesson", "Test", false, 0, 10, new string('x', 210_000), "[]"));
+        Assert.Equal(HttpStatusCode.BadRequest, hugeSession.StatusCode);
+    }
 }
