@@ -45,6 +45,14 @@ export function HomePage() {
               ⭐ {path.xp}
             </span>
             <Link
+              to="/words"
+              title="My words"
+              aria-label="My words"
+              className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:opacity-75 transition"
+            >
+              📚
+            </Link>
+            <Link
               to="/settings"
               aria-label="Settings"
               className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:opacity-75 transition"

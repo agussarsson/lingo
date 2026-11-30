@@ -16,6 +16,7 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: options } = useQuery({ queryKey: ['options'], queryFn: api.profileOptions });
+  const { data: stats } = useQuery({ queryKey: ['stats'], queryFn: api.stats });
   const p = me.profile!;
 
   const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
@@ -73,7 +74,31 @@ export function SettingsPage({ me }: { me: MeResponse }) {
 
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
-      <TopBar back="/" title="Settings" />
+      <TopBar back="/" title="Profile & Settings" />
+
+      {stats && (
+        <section className="card-surface p-6 space-y-3">
+          <h2 className="text-lg font-bold">Your progress</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="bg-subtle rounded-[10px] p-3 text-center">
+              <div className="text-2xl font-extrabold">{stats.lessonsCompleted}/{stats.totalLessons}</div>
+              <div className="text-xs text-muted">Lessons</div>
+            </div>
+            <div className="bg-subtle rounded-[10px] p-3 text-center">
+              <div className="text-2xl font-extrabold">{stats.wordsLearned}</div>
+              <div className="text-xs text-muted">Words</div>
+            </div>
+            <div className="bg-subtle rounded-[10px] p-3 text-center">
+              <div className="text-2xl font-extrabold text-jade">{stats.wordsMastered}</div>
+              <div className="text-xs text-muted">Mastered</div>
+            </div>
+            <div className="bg-subtle rounded-[10px] p-3 text-center">
+              <div className="text-2xl font-extrabold text-accent">🔥 {stats.currentStreak}</div>
+              <div className="text-xs text-muted">Day streak</div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="card-surface p-6 space-y-3">
         <h2 className="text-lg font-bold">Appearance</h2>

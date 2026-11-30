@@ -190,3 +190,27 @@ export interface CheatSheetResponse {
   words: ResolvedItem[];
   sentences: ResolvedSentence[];
 }
+
+export interface LearnedWordDto {
+  id: string;
+  pinyin: string;
+  hanzi: string;
+  english: string;
+  personal: boolean;
+  note?: string | null;
+  emoji?: string | null;
+  leitnerBox: number;
+  isWeak: boolean;
+  correctCount: number;
+  wrongCount: number;
+}
+
+export interface StatsResponse {
+  lessonsCompleted: number;
+  totalLessons: number;
+  wordsLearned: number;
+  wordsMastered: number;
+  weakWords: number;
+  currentStreak: number;
+  xp: number;
+}
