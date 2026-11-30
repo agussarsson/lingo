@@ -106,3 +106,11 @@ public sealed record CompleteReviewRequest(
 public sealed record CompleteReviewResponse(int CorrectCount, int TotalCount, int XpEarned);
 
 public sealed record IntroductionResponse(IReadOnlyList<ResolvedSentence> Lines);
+
+public sealed record CheatSheetResponse(
+    string LessonId,
+    string Title,
+    string Kind,
+    bool IsCompleted,
+    IReadOnlyList<ResolvedItem> Words,
+    IReadOnlyList<ResolvedSentence> Sentences);

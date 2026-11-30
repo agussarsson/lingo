@@ -188,10 +188,14 @@ public static class LessonSessionGenerator
                 }
             }
 
-            foreach (var item in quizNew)
+            for (var wi = 0; wi < quizNew.Count; wi++)
             {
+                var item = quizNew[wi];
                 testPool.Add(McPinyin("test", item, pool, profile, rng));
-                testPool.Add(ToneQuiz("test", item, rng) ?? McMeaning("test", item, pool, profile, rng));
+                // Mix Pinyin → English (mcMeaning) and Tone recognition so every Words test checks both directions
+                testPool.Add(wi % 2 == 0
+                    ? McMeaning("test", item, pool, profile, rng)
+                    : (ToneQuiz("test", item, rng) ?? McMeaning("test", item, pool, profile, rng)));
             }
             foreach (var s in sentences)
                 testPool.Add(BuildSentence("test", s, pool, rng));

@@ -181,3 +181,12 @@ export interface CompleteReviewResponse {
   totalCount: number;
   xpEarned: number;
 }
+
+export interface CheatSheetResponse {
+  lessonId: string;
+  title: string;
+  kind: 'words' | 'phrases' | 'review';
+  isCompleted: boolean;
+  words: ResolvedItem[];
+  sentences: ResolvedSentence[];
+}
