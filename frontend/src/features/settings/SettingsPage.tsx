@@ -31,6 +31,29 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSaved, setPwSaved] = useState(false);
+  const [changingPw, setChangingPw] = useState(false);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError('');
+    setPwSaved(false);
+    setChangingPw(true);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setPwSaved(true);
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Could not change password.');
+    } finally {
+      setChangingPw(false);
+    }
+  }
+
   function chooseTheme(pref: ThemePreference) {
     setTheme(pref);
     setThemePreference(pref);
@@ -196,11 +219,42 @@ export function SettingsPage({ me }: { me: MeResponse }) {
         </button>
       </section>
 
-      <section className="card-surface p-6 space-y-3">
+      <section className="card-surface p-6 space-y-4">
         <h2 className="text-lg font-bold">Account</h2>
         <p className="text-sm text-muted">
           Logged in as <strong style={{ color: 'var(--ink)' }}>{me.username}</strong>.
         </p>
+
+        <form onSubmit={handleChangePassword} className="space-y-3 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+          <div className="font-semibold text-sm">Change password</div>
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Current password"
+            autoComplete="current-password"
+            maxLength={200}
+            required
+            className="input-field px-3.5 py-2.5"
+          />
+          <input
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (8+ characters)"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={200}
+            required
+            className="input-field px-3.5 py-2.5"
+          />
+          {pwError && <p role="alert" className="text-sm font-semibold text-accent">{pwError}</p>}
+          {pwSaved && <p className="text-sm font-semibold text-jade">✓ Password updated. Other devices will be signed out.</p>}
+          <button type="submit" disabled={changingPw} className="btn-secondary w-full py-2.5 cursor-pointer">
+            {changingPw ? 'Updating…' : 'Update password'}
+          </button>
+        </form>
+
         <button
           type="button"
           onClick={async () => {

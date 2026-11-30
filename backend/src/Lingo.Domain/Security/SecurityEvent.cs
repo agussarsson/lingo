@@ -17,11 +17,14 @@ public sealed class SecurityEvent
 
     public SecurityEvent(string eventType, string ipAddress, string? username, string? userAgent, string details)
     {
-        EventType = eventType;
-        IpAddress = ipAddress;
-        Username = username;
-        UserAgent = userAgent?.Length > 256 ? userAgent[..256] : userAgent;
-        Details = details;
+        EventType = Truncate(eventType, 32)!;
+        IpAddress = Truncate(ipAddress, 64)!;
+        Username = Truncate(username, 64);
+        UserAgent = Truncate(userAgent, 256);
+        Details = Truncate(details, 500)!;
         OccurredAt = DateTimeOffset.UtcNow;
     }
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is not null && value.Length > maxLength ? value[..maxLength] : value;
 }

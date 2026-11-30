@@ -4,6 +4,7 @@ using Lingo.Domain.Learning;
 namespace Lingo.Application.Contracts;
 
 public sealed record AuthRequest(string Username, string Password, string? InviteCode = null);
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record AuthConfigResponse(bool InviteRequired);
 public sealed record MeResponse(Guid UserId, string Username, bool HasProfile, ProfileDto? Profile);
 

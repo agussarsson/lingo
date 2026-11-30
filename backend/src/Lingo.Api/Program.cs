@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddLingoInfrastructure(builder.Configuration);
+builder.Services.AddLingoInfrastructure(builder.Configuration, isProduction: builder.Environment.IsProduction());
 builder.Services.AddValidatorsFromAssemblyContaining<AuthRequestValidator>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -26,6 +26,7 @@ builder.Services.AddOpenApi();
 builder.Services.Configure<ForwardedHeadersOptions>(opt =>
 {
     opt.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opt.ForwardLimit = 1;
     opt.KnownNetworks.Clear();
     opt.KnownProxies.Clear();
 });
@@ -49,6 +50,36 @@ builder.Services.AddRateLimiter(opt =>
             Detail = "Too many attempts. Please wait a few minutes and try again.",
         }, ct);
     };
+
+    opt.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: ClientIp(httpContext),
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 180,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                })),
+        PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        {
+            var path = httpContext.Request.Path.Value;
+            var isAuthMutation = HttpMethods.IsPost(httpContext.Request.Method) &&
+                (string.Equals(path, "/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(path, "/api/auth/register", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(path, "/api/auth/change-password", StringComparison.OrdinalIgnoreCase));
+
+            return isAuthMutation
+                ? RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: "global-auth",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0,
+                    })
+                : RateLimitPartition.GetNoLimiter("none");
+        }));
 
     opt.AddPolicy("auth", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
@@ -206,27 +237,42 @@ auth.MapPost("/register", async (
     return Results.Created("/api/auth/me", new MeResponse(user.Id, user.UserName!, false, null));
 }).RequireRateLimiting("auth");
 
+var dummyUser = new ApplicationUser { Id = Guid.Empty, UserName = "__dummy__" };
+var dummyPasswordHash = new PasswordHasher<ApplicationUser>().HashPassword(dummyUser, "dummy_constant_time_padding_value");
+
 auth.MapPost("/login", async (
     AuthRequest req,
     HttpContext http,
     UserManager<ApplicationUser> users,
     SignInManager<ApplicationUser> signIn,
+    IPasswordHasher<ApplicationUser> passwordHasher,
     LearningAppService learning,
     ISecurityAlertService alerts,
     CancellationToken ct) =>
 {
+    var username = req.Username?.Trim() ?? string.Empty;
+    var password = req.Password ?? string.Empty;
+    if (string.IsNullOrEmpty(username) || username.Length > 64 || string.IsNullOrEmpty(password) || password.Length > 200)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["credentials"] = ["Please enter a valid username and password."]
+        });
+    }
+
     var ip = ClientIp(http);
     var ua = http.Request.Headers.UserAgent.ToString();
-    var username = req.Username.Trim();
 
     var user = await users.FindByNameAsync(username);
     if (user is null)
     {
+        // Constant-time PBKDF2 work so invalid usernames cannot be distinguished by response timing
+        passwordHasher.VerifyHashedPassword(dummyUser, dummyPasswordHash, password);
         await alerts.RecordFailedLoginAsync(ip, username, ua, lockedOut: false, ct);
         return Results.Unauthorized();
     }
 
-    var check = await signIn.PasswordSignInAsync(user, req.Password, isPersistent: true, lockoutOnFailure: true);
+    var check = await signIn.PasswordSignInAsync(user, password, isPersistent: true, lockoutOnFailure: true);
     if (check.IsLockedOut)
     {
         await alerts.RecordFailedLoginAsync(ip, user.UserName!, ua, lockedOut: true, ct);
@@ -247,6 +293,38 @@ auth.MapPost("/login", async (
     var profile = await learning.GetProfileAsync(user.Id, ct);
     return Results.Ok(new MeResponse(user.Id, user.UserName!, profile is not null, profile));
 }).RequireRateLimiting("auth");
+
+auth.MapPost("/change-password", async (
+    ChangePasswordRequest req,
+    IValidator<ChangePasswordRequest> validator,
+    ClaimsPrincipal principal,
+    UserManager<ApplicationUser> users,
+    SignInManager<ApplicationUser> signIn,
+    CancellationToken ct) =>
+{
+    var validation = await validator.ValidateAsync(req, ct);
+    if (!validation.IsValid)
+        return Results.ValidationProblem(validation.ToDictionary());
+
+    var user = await users.FindByIdAsync(GetUserId(principal).ToString());
+    if (user is null) return Results.Unauthorized();
+
+    var result = await users.ChangePasswordAsync(user, req.CurrentPassword, req.NewPassword);
+    if (!result.Succeeded)
+    {
+        return Results.BadRequest(new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "password_change_failed",
+            Detail = "Current password is incorrect or new password did not meet requirements.",
+        });
+    }
+
+    // SecurityStamp is rotated by ChangePasswordAsync, invalidating all other sessions;
+    // refresh only the caller's session cookie.
+    await signIn.RefreshSignInAsync(user);
+    return Results.Ok(new { ok = true });
+}).RequireAuthorization().RequireRateLimiting("auth");
 
 auth.MapPost("/logout", async (SignInManager<ApplicationUser> signIn) =>
 {
