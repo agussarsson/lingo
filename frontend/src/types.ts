@@ -130,7 +130,7 @@ export interface DialogueData {
 }
 
 export interface SessionStep {
-  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
+  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
   phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
   graded: boolean;
   srsKey?: string | null;

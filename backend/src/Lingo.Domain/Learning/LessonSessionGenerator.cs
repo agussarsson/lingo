@@ -179,8 +179,18 @@ public static class LessonSessionGenerator
                 Add(MatchPairs("practice", Shuffle(quizNew, rng)));
                 foreach (var item in Shuffle(quizNew, rng))
                     Add(ToneQuiz("practice", item, rng));
-                foreach (var item in Shuffle(quizNew, rng))
-                    Add(McPinyin("practice", item, pool, profile, rng));
+                var recallOrder = Shuffle(quizNew, rng);
+                for (var ri = 0; ri < recallOrder.Count; ri++)
+                {
+                    var item = recallOrder[ri];
+                    // Mix in 1 listening-only check and (from lesson 2+) 1 tone-optional typed pinyin check
+                    if (ri == 0)
+                        Add(ListenMeaning("practice", item, pool, profile, rng));
+                    else if (ri == 1 && lessonIndex >= 1)
+                        Add(TypePinyin("practice", item));
+                    else
+                        Add(McPinyin("practice", item, pool, profile, rng));
+                }
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
@@ -214,6 +224,12 @@ public static class LessonSessionGenerator
                 }
                 foreach (var s in Shuffle(sentences, rng))
                     Add(McSentence("practice", s, sentences.Where(o => o.Id != s.Id).ToList(), rng));
+                // Mix in 1 listening-only & 1 typed pinyin recall on review words
+                var quizRev = Shuffle(reviewItems.Where(i => !i.NoQuiz).ToList(), rng);
+                if (quizRev.Count > 0)
+                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng));
+                if (quizRev.Count > 1 && lessonIndex >= 1)
+                    Add(TypePinyin("practice", quizRev[1]));
                 if (lesson.Dialogues is { Count: > 0 })
                 {
                     foreach (var d in lesson.Dialogues)
@@ -336,6 +352,18 @@ public static class LessonSessionGenerator
         var options = Shuffle(all.Select(x => x.Pinyin), rng);
         return new("mcPinyin", phase, true, SrsKey: WordKey(item), Item: item, Options: options, Answer: item.Pinyin, OptionItems: optionItems);
     }
+
+    private static SessionStep ListenMeaning(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng)
+    {
+        var d = PickDistractors(item, pool, 3, x => x.English, profile, rng);
+        var all = new[] { item }.Concat(d).ToList();
+        var optionItems = all.ToDictionary(x => x.English, x => x);
+        var options = Shuffle(all.Select(x => x.English), rng);
+        return new("listenMeaning", phase, true, SrsKey: WordKey(item), Item: item, Options: options, Answer: item.English, OptionItems: optionItems);
+    }
+
+    private static SessionStep TypePinyin(string phase, ResolvedItem item) =>
+        new("typePinyin", phase, true, SrsKey: WordKey(item), Item: item, Answer: item.Pinyin);
 
     private static SessionStep? ToneQuiz(string phase, ResolvedItem item, Random rng)
     {

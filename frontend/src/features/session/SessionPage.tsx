@@ -12,7 +12,7 @@ import type {
   SessionStep,
 } from '../../types';
 import { PersonalBadge, SpeakerButton } from '../../components/Ui';
-import { getToneNumbers, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
+import { getToneNumbers, normalizeTypedPinyin, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
 import { playAudio, stopAudio } from '../../lib/speech';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -55,6 +55,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   const [loadError, setLoadError] = useState('');
   const [lessonOutcome, setLessonOutcome] = useState<CompleteLessonResponse | null>(null);
   const [reviewOutcome, setReviewOutcome] = useState<CompleteReviewResponse | null>(null);
+  const [combo, setCombo] = useState(0);
 
   const resultsRef = useRef<GradedResult[]>([]);
   const queueRef = useRef<QueuedStep[]>([]);
@@ -89,6 +90,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
     setReviewOutcome(null);
     setResults([]);
     setIndex(0);
+    setCombo(0);
 
     try {
       if (!testOnly && !ignoreSaved) {
@@ -193,6 +195,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
   function handleAnswer(step: QueuedStep, ok: boolean, confusedItem?: ResolvedItem | null) {
     if (!step.graded) return;
+    setCombo((c) => (ok ? c + 1 : 0));
 
     const confusedKey =
       !ok && step.type !== 'tone' && confusedItem && !confusedItem.noQuiz && confusedItem.id !== step.item?.id
@@ -230,10 +233,10 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           .some((s) => s._retry && s.srsKey === `w:${confusedItem.id}`);
         if (!alreadyQueued) {
           const allOptions = Object.values(step.optionItems);
-          const options =
-            step.type === 'mcMeaning'
-              ? allOptions.map((o) => o.english)
-              : allOptions.map((o) => o.pinyin);
+          const isEnglishOpts = step.type === 'mcMeaning' || step.type === 'listenMeaning';
+          const options = isEnglishOpts
+            ? allOptions.map((o) => o.english)
+            : allOptions.map((o) => o.pinyin);
           const confusedStep: QueuedStep = {
             type: step.type,
             phase: step.phase,
@@ -241,7 +244,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             srsKey: `w:${confusedItem.id}`,
             item: confusedItem,
             options,
-            answer: step.type === 'mcMeaning' ? confusedItem.english : confusedItem.pinyin,
+            answer: isEnglishOpts ? confusedItem.english : confusedItem.pinyin,
             optionItems: step.optionItems,
             _uid: Date.now() + Math.random() + 1,
             _retry: true,
@@ -452,8 +455,16 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           {PHASE_LABEL[step.phase] ?? step.phase}
         </span>
       </header>
-      <div className="px-4 pt-2 pb-1 text-base font-bold tracking-tight">
-        {session?.title}
+      <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-2">
+        <span className="text-base font-bold tracking-tight truncate">{session?.title}</span>
+        {combo >= 3 && (
+          <span
+            key={combo}
+            className="badge-personal text-xs font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap animate-enter-up"
+          >
+            🔥 {combo} in a row
+          </span>
+        )}
       </div>
 
       <StepRenderer
@@ -478,6 +489,7 @@ function StepRenderer({
   useEffect(() => {
     if (step.type === 'learnWord' && step.item) playAudio(step.item.hanzi, false);
     if (step.type === 'learnSentence' && step.sentence) playAudio(step.sentence.hanzi, false);
+    if (step.type === 'listenMeaning' && step.item) playAudio(step.item.hanzi, false);
   }, [step]);
 
   if (step.type === 'intro') {
@@ -577,6 +589,14 @@ function StepRenderer({
 
   if (step.type === 'build' && step.sentence && step.tiles && step.expectedOrder) {
     return <BuildStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
+  }
+
+  if (step.type === 'listenMeaning' && step.item) {
+    return <ListenStep step={step} onAnswer={onAnswer} onNext={onNext} />;
+  }
+
+  if (step.type === 'typePinyin' && step.item) {
+    return <TypePinyinStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
   }
 
   return <ChoiceStep step={step} onAnswer={onAnswer} onNext={onNext} />;
@@ -724,6 +744,178 @@ function ChoiceStep({
               ? `${step.sentence.text} — ${step.sentence.english}`
               : `${step.item?.pinyin} = ${step.item?.english}`
           }
+          onNext={onNext}
+        />
+      )}
+    </>
+  );
+}
+
+function ListenStep({
+  step,
+  onAnswer,
+  onNext,
+}: {
+  step: SessionStep;
+  onAnswer: (ok: boolean, confusedItem?: ResolvedItem | null) => void;
+  onNext: () => void;
+}) {
+  const item = step.item!;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
+  function check() {
+    if (checked || selected == null) return;
+    setChecked(true);
+    const ok = selected === step.answer;
+    const confused = !ok && step.optionItems ? step.optionItems[selected] ?? null : null;
+    onAnswer(ok, confused);
+    playAudio(item.hanzi, true);
+  }
+
+  return (
+    <>
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
+        <div className="flex items-center gap-2 font-bold text-sm text-muted">
+          <span>Listen &amp; choose the meaning</span>
+          {item.personal && <PersonalBadge />}
+        </div>
+
+        <div className="card-surface p-5 flex flex-col items-center gap-3 text-center">
+          <button
+            type="button"
+            onClick={() => playAudio(item.hanzi, true)}
+            className="btn-secondary px-6 py-3.5 text-base font-bold flex items-center gap-2.5 cursor-pointer"
+          >
+            <span className="text-xl" aria-hidden="true">🔊</span>
+            <span>Listen</span>
+          </button>
+
+          {revealed || checked ? (
+            <div className="text-2xl font-bold tracking-tight animate-enter-up">{item.pinyin}</div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setRevealed(true)}
+              className="text-xs font-semibold text-muted hover:opacity-80 underline underline-offset-2 cursor-pointer"
+            >
+              Can&apos;t listen? Show pinyin
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-2.5 pt-1">
+          {(step.options ?? []).map((opt, i) => {
+            const isCorrect = checked && opt === step.answer;
+            const isWrong = checked && opt === selected && opt !== step.answer;
+            const isSel = !checked && opt === selected;
+            return (
+              <button
+                key={opt}
+                type="button"
+                disabled={checked}
+                onClick={() => setSelected(opt)}
+                style={{ animationDelay: `${i * 40}ms` }}
+                className={`option-card w-full flex items-center gap-3 p-4 text-left text-base cursor-pointer disabled:cursor-default animate-enter-up ${
+                  isCorrect ? 'is-correct' : isWrong ? 'is-wrong animate-shake' : isSel ? 'is-selected' : ''
+                }`}
+              >
+                <span
+                  style={{ borderColor: 'var(--border)' }}
+                  className="w-7 h-7 rounded-[7px] border-2 grid place-items-center text-xs font-bold text-muted flex-none"
+                >
+                  {i + 1}
+                </span>
+                <span>{opt}</span>
+              </button>
+            );
+          })}
+        </div>
+      </main>
+
+      {!checked ? (
+        <FooterButton label="Check" disabled={selected == null} onClick={check} />
+      ) : (
+        <FeedbackFooter
+          ok={selected === step.answer}
+          title={selected === step.answer ? 'Correct!' : 'Not quite'}
+          detail={`${item.pinyin} = ${item.english}`}
+          onNext={onNext}
+        />
+      )}
+    </>
+  );
+}
+
+function TypePinyinStep({
+  step,
+  onAnswer,
+  onNext,
+}: {
+  step: SessionStep;
+  onAnswer: (ok: boolean) => void;
+  onNext: () => void;
+}) {
+  const item = step.item!;
+  const [value, setValue] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+
+  const trimmed = value.trim();
+
+  function check() {
+    if (checked || !trimmed) return;
+    const ok = normalizeTypedPinyin(trimmed) === normalizeTypedPinyin(step.answer ?? item.pinyin);
+    setIsCorrect(ok);
+    setChecked(true);
+    onAnswer(ok);
+    playAudio(item.hanzi, true);
+  }
+
+  return (
+    <>
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
+        <div className="flex items-center gap-2 font-bold text-sm text-muted">
+          <span>Type in pinyin</span>
+          {item.personal && <PersonalBadge />}
+        </div>
+
+        <div className="text-2xl sm:text-3xl font-bold tracking-tight break-words">
+          &ldquo;{item.english}&rdquo;
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (checked) onNext();
+            else check();
+          }}
+          className="space-y-2 pt-2"
+        >
+          <input
+            type="text"
+            value={value}
+            disabled={checked}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Type pinyin (tones optional)..."
+            onChange={(e) => setValue(e.target.value)}
+            className="input-field w-full text-lg font-semibold py-3.5"
+          />
+          <p className="text-xs text-muted">Tone marks are optional — e.g. &ldquo;ni hao&rdquo;</p>
+        </form>
+      </main>
+
+      {!checked ? (
+        <FooterButton label="Check" disabled={!trimmed} onClick={check} />
+      ) : (
+        <FeedbackFooter
+          ok={isCorrect}
+          title={isCorrect ? 'Correct!' : 'Not quite'}
+          detail={`${item.pinyin} = ${item.english}`}
           onNext={onNext}
         />
       )}

@@ -25,3 +25,23 @@ export const TONE_STYLES = [
   'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   'bg-rose-500/15 text-rose-700 dark:text-rose-300',
 ];
+
+const STRIP_MAP: Record<string, string> = {
+  ā: 'a', á: 'a', ǎ: 'a', à: 'a',
+  ē: 'e', é: 'e', ě: 'e', è: 'e',
+  ī: 'i', í: 'i', ǐ: 'i', ì: 'i',
+  ō: 'o', ó: 'o', ǒ: 'o', ò: 'o',
+  ū: 'u', ú: 'u', ǔ: 'u', ù: 'u',
+  ü: 'u', ǖ: 'u', ǘ: 'u', ǚ: 'u', ǜ: 'u',
+  v: 'u',
+};
+
+/** Normalizes typed pinyin so tones, case, apostrophes and extra spaces are optional (e.g. "ni hao" === "nǐ hǎo"). */
+export function normalizeTypedPinyin(input: string): string {
+  return [...input.toLowerCase()]
+    .map((ch) => STRIP_MAP[ch] ?? ch)
+    .join('')
+    .replace(/['’\-.,!?]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
