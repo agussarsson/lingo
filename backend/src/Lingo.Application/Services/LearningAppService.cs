@@ -236,6 +236,60 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             content.Sentences);
     }
 
+    public async Task<WordsResponse> GetLearnedWordsAsync(Guid userId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var reviewMap = progress.ReviewItems
+            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal))
+            .ToDictionary(r => r.ItemKey[2..]);
+
+        var seen = new HashSet<string>();
+        var list = new List<LearnedWordDto>();
+
+        foreach (var lesson in CurriculumCatalog.Lessons)
+        {
+            if (!progress.IsLessonCompleted(lesson.Id)) continue;
+            var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+            foreach (var item in content.NewItems)
+            {
+                if (!seen.Add(item.Id)) continue;
+                reviewMap.TryGetValue(item.Id, out var r);
+                list.Add(new LearnedWordDto(
+                    item.Id,
+                    item.Pinyin,
+                    item.Hanzi,
+                    item.English,
+                    item.Personal,
+                    item.Note,
+                    item.Emoji,
+                    r?.LeitnerBox ?? 1,
+                    r is not null && r.WeakLevel > 0,
+                    r?.CorrectCount ?? 0,
+                    r?.WrongCount ?? 0));
+            }
+        }
+
+        return new WordsResponse(list);
+    }
+
+    public async Task<StatsResponse> GetStatsAsync(Guid userId, CancellationToken ct = default)
+    {
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var wordReviews = progress.ReviewItems
+            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal))
+            .ToList();
+
+        return new StatsResponse(
+            LessonsCompleted: progress.Completions.Count,
+            TotalLessons: CurriculumCatalog.Lessons.Count,
+            WordsLearned: wordReviews.Count,
+            WordsMastered: wordReviews.Count(r => r.LeitnerBox >= 4 && r.WeakLevel == 0),
+            WeakWords: wordReviews.Count(r => r.WeakLevel > 0),
+            CurrentStreak: progress.CurrentStreak(clock.Today),
+            Xp: progress.Xp);
+    }
+
     public async Task ResetProgressAsync(Guid userId, CancellationToken ct = default)
     {
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);

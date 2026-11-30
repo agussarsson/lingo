@@ -114,3 +114,27 @@ public sealed record CheatSheetResponse(
     bool IsCompleted,
     IReadOnlyList<ResolvedItem> Words,
     IReadOnlyList<ResolvedSentence> Sentences);
+
+public sealed record LearnedWordDto(
+    string Id,
+    string Pinyin,
+    string Hanzi,
+    string English,
+    bool Personal,
+    string? Note,
+    string? Emoji,
+    int LeitnerBox,
+    bool IsWeak,
+    int CorrectCount,
+    int WrongCount);
+
+public sealed record WordsResponse(IReadOnlyList<LearnedWordDto> Words);
+
+public sealed record StatsResponse(
+    int LessonsCompleted,
+    int TotalLessons,
+    int WordsLearned,
+    int WordsMastered,
+    int WeakWords,
+    int CurrentStreak,
+    int Xp);

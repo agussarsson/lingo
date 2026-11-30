@@ -122,6 +122,15 @@ public sealed class ApiIntegrationTests
         Assert.True(comp.XpEarned > 0);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/sessions/b1-l1")).StatusCode);
 
+        // Learned words dictionary & stats reflect completed Lesson 1
+        var words = await client.GetFromJsonAsync<WordsResponse>("/api/words");
+        Assert.NotNull(words);
+        Assert.Contains(words!.Words, w => w.Id == "xiexie" && w.IsWeak);
+        var stats = await client.GetFromJsonAsync<StatsResponse>("/api/stats");
+        Assert.NotNull(stats);
+        Assert.Equal(1, stats!.LessonsCompleted);
+        Assert.True(stats.WordsLearned >= 6);
+
         // 6. Advance to tomorrow -> daily review gate blocks Lesson 2 until review is done
         factory.Clock.Today = factory.Clock.Today.AddDays(1);
         var nextDayPath = await client.GetFromJsonAsync<PathResponse>("/api/path");

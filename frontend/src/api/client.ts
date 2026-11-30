@@ -2,6 +2,7 @@ import type {
   CheatSheetResponse,
   CompleteLessonResponse,
   CompleteReviewResponse,
+  LearnedWordDto,
   MeResponse,
   PathResponse,
   ProfileDto,
@@ -9,6 +10,7 @@ import type {
   ResolvedSentence,
   SavedSessionDto,
   SessionResponse,
+  StatsResponse,
 } from '../types';
 
 export class ApiError extends Error {
@@ -62,6 +64,8 @@ export const api = {
   introduction: () => request<{ lines: ResolvedSentence[] }>('GET', '/api/profile/introduction'),
 
   path: () => request<PathResponse>('GET', '/api/path'),
+  words: () => request<{ words: LearnedWordDto[] }>('GET', '/api/words'),
+  stats: () => request<StatsResponse>('GET', '/api/stats'),
   cheatSheet: (lessonId: string) =>
     request<CheatSheetResponse>('GET', `/api/lessons/${encodeURIComponent(lessonId)}/cheatsheet`),
   startLesson: (lessonId: string, testOnly = false) =>
