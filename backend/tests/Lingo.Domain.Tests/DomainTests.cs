@@ -303,5 +303,10 @@ public sealed class DomainTests
         var l1Test = LessonSessionGenerator.BuildLessonSteps(0, profile, testOnly: true, rng: new Random(1));
         Assert.Contains(l1Test, s => s.Phase == "test" && s.Type == "mcPinyin");
         Assert.Contains(l1Test, s => s.Phase == "test" && s.Type == "mcMeaning");
+
+        // Listening-only & tone-optional typed pinyin steps are mixed into practice
+        var l3Full = LessonSessionGenerator.BuildLessonSteps(2, profile, rng: new Random(2));
+        Assert.Contains(l3Full, s => s.Phase == "practice" && s.Type == "listenMeaning");
+        Assert.Contains(l3Full, s => s.Phase == "practice" && s.Type == "typePinyin");
     }
 }
