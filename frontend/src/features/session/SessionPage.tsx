@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Flame, Lightbulb, Lock, Pause, RotateCcw, Volume2 } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type {
   CompleteLessonResponse,
@@ -281,13 +282,26 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
     navigate('/');
   }
 
+  async function handleRestart() {
+    if (!window.confirm('Restart from the beginning?')) return;
+    stopAudio();
+    try {
+      await api.discardSession(sessionKey);
+    } catch {
+      // Ignore if no saved session exists
+    }
+    await load(startTestOnly, true);
+  }
+
   if (loading) return <div className="text-center py-24 text-muted">Preparing your session…</div>;
 
   if (loadError) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <div className="card-surface p-8 space-y-4">
-          <div className="text-4xl">🔒</div>
+          <div className="w-12 h-12 rounded-xl bg-subtle text-muted grid place-items-center mx-auto">
+            <Lock size={22} strokeWidth={2} />
+          </div>
           <h2 className="text-xl font-bold">Cannot start session</h2>
           <p className="text-muted">{loadError}</p>
           <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3 cursor-pointer">
@@ -330,9 +344,10 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             <button
               type="button"
               onClick={() => navigate(`/lesson/${lessonId}/cheatsheet?from=fail`)}
-              className="btn-secondary w-full py-3.5 cursor-pointer"
+              className="btn-secondary w-full py-3.5 cursor-pointer inline-flex items-center justify-center gap-2"
             >
-              📖 Review cheat sheet
+              <BookOpen size={17} strokeWidth={2} />
+              Review cheat sheet
             </button>
           )}
           <button type="button" onClick={() => load(false, true)} className="btn-secondary w-full py-3.5 cursor-pointer">
@@ -384,9 +399,10 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           <button
             type="button"
             onClick={() => navigate(`/lesson/${lessonId}/cheatsheet`)}
-            className="btn-secondary w-full py-3 cursor-pointer"
+            className="btn-secondary w-full py-3 cursor-pointer inline-flex items-center justify-center gap-2"
           >
-            📖 View cheat sheet
+            <BookOpen size={17} strokeWidth={2} />
+            View cheat sheet
           </button>
         )}
         <button
@@ -426,15 +442,25 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
   return (
     <div className="max-w-xl mx-auto min-h-dvh flex flex-col">
-      <header className="flex items-center gap-3 px-4 pt-4 pb-2">
+      <header className="flex items-center gap-2 px-4 pt-4 pb-2">
         <button
           type="button"
           title="Pause lesson"
           aria-label="Pause lesson"
           onClick={handlePause}
-          className="btn-secondary px-3.5 py-2 text-xs cursor-pointer flex items-center gap-1"
+          className="btn-secondary px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1.5"
         >
-          ⏸ Pause
+          <Pause size={14} strokeWidth={2.2} />
+          Pause
+        </button>
+        <button
+          type="button"
+          title="Restart from beginning"
+          aria-label="Restart from beginning"
+          onClick={handleRestart}
+          className="btn-secondary w-9 h-9 grid place-items-center text-muted hover:text-accent cursor-pointer flex-none"
+        >
+          <RotateCcw size={15} strokeWidth={2} />
         </button>
         <div className="flex-1 h-3 rounded-full bg-subtle overflow-hidden">
           <div
@@ -460,9 +486,10 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
         {combo >= 3 && (
           <span
             key={combo}
-            className="badge-personal text-xs font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap animate-enter-up"
+            className="badge-personal text-xs font-extrabold px-2.5 py-0.5 rounded-full whitespace-nowrap inline-flex items-center gap-1 animate-enter-up"
           >
-            🔥 {combo} in a row
+            <Flame size={13} strokeWidth={2.2} />
+            {combo} in a row
           </span>
         )}
       </div>
@@ -532,8 +559,9 @@ function StepRenderer({
               {item.emoji ? `${item.emoji} ` : ''}{item.english}
             </div>
             {item.note && (
-              <p className="text-sm bg-subtle rounded-[10px] p-3 text-muted animate-enter-up" style={{ animationDelay: '170ms' }}>
-                💡 {item.note}
+              <p className="text-sm bg-subtle rounded-[10px] p-3 text-muted flex items-start gap-2 animate-enter-up" style={{ animationDelay: '170ms' }}>
+                <Lightbulb size={16} strokeWidth={2} className="flex-none mt-0.5" />
+                <span>{item.note}</span>
               </p>
             )}
           </div>
@@ -786,9 +814,9 @@ function ListenStep({
           <button
             type="button"
             onClick={() => playAudio(item.hanzi, true)}
-            className="btn-secondary px-6 py-3.5 text-base font-bold flex items-center gap-2.5 cursor-pointer"
+            className="btn-secondary px-6 py-3.5 text-base font-bold inline-flex items-center gap-2.5 cursor-pointer"
           >
-            <span className="text-xl" aria-hidden="true">🔊</span>
+            <Volume2 size={20} strokeWidth={2} style={{ color: 'var(--select)' }} />
             <span>Listen</span>
           </button>
 

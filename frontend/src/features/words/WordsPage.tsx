@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { BookMarked } from 'lucide-react';
 import { api } from '../../api/client';
 import { PersonalBadge, SpeakerButton, TopBar } from '../../components/Ui';
 
@@ -66,7 +67,9 @@ export function WordsPage() {
         <p className="text-center text-muted py-16">Loading your words…</p>
       ) : words.length === 0 ? (
         <div className="card-surface p-8 text-center space-y-2">
-          <div className="text-4xl">📚</div>
+          <div className="w-12 h-12 rounded-xl bg-subtle text-muted grid place-items-center mx-auto">
+            <BookMarked size={22} strokeWidth={2} />
+          </div>
           <h2 className="font-bold text-lg">No words yet</h2>
           <p className="text-sm text-muted">Complete your first lesson and your learned words will appear here.</p>
         </div>

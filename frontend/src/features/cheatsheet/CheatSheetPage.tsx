@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { BookOpen, Lightbulb, Lock, Volume2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { PersonalBadge, SpeakerButton, TopBar } from '../../components/Ui';
 import { getToneNumbers, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
@@ -22,7 +23,9 @@ export function CheatSheetPage() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <div className="card-surface p-8 space-y-4">
-          <div className="text-4xl">🔒</div>
+          <div className="w-12 h-12 rounded-xl bg-subtle text-muted grid place-items-center mx-auto">
+            <Lock size={22} strokeWidth={2} />
+          </div>
           <h2 className="text-xl font-bold">Cheat sheet locked</h2>
           <p className="text-muted">Finish the previous lesson first to unlock this cheat sheet.</p>
           <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3 cursor-pointer">
@@ -34,17 +37,41 @@ export function CheatSheetPage() {
   }
 
   return (
-    <div className="max-w-xl mx-auto px-4 pt-3 pb-24 space-y-5 animate-enter-up">
+    <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
       <TopBar back="/" title="Cheat sheet" />
 
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">📖</span>
-          <h2 className="text-2xl font-extrabold tracking-tight">{data.title}</h2>
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-[10px] icon-badge-accent grid place-items-center flex-none">
+              <BookOpen size={18} strokeWidth={2} />
+            </span>
+            <h2 className="text-2xl font-extrabold tracking-tight">{data.title}</h2>
+          </div>
+          <p className="text-sm text-muted inline-flex items-center gap-1.5">
+            Tap <Volume2 size={14} strokeWidth={2} className="inline" /> on any word or sentence to hear pronunciation.
+          </p>
         </div>
-        <p className="text-sm text-muted">
-          Tap 🔊 on any word or sentence to hear pronunciation.
-        </p>
+
+        <div className="flex gap-2.5">
+          {fromFail ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/lesson/${data.lessonId}?testOnly=1`)}
+              className="btn-primary flex-1 py-2.5 text-sm cursor-pointer"
+            >
+              Retry the test
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => navigate(`/lesson/${data.lessonId}`)}
+              className="btn-primary flex-1 py-2.5 text-sm cursor-pointer"
+            >
+              {data.isCompleted ? 'Practice this lesson again' : 'Start lesson'}
+            </button>
+          )}
+        </div>
       </div>
 
       {data.words.length > 0 && (
@@ -82,7 +109,12 @@ export function CheatSheetPage() {
                       ))}
                     </div>
                   )}
-                  {w.note && <p className="text-xs bg-subtle rounded-[8px] p-2.5 text-muted">💡 {w.note}</p>}
+                  {w.note && (
+                    <p className="text-xs bg-subtle rounded-[8px] p-2.5 text-muted flex items-start gap-2">
+                      <Lightbulb size={14} strokeWidth={2} className="flex-none mt-0.5" />
+                      <span>{w.note}</span>
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -113,29 +145,6 @@ export function CheatSheetPage() {
           </div>
         </section>
       )}
-
-      <div className="pt-2 space-y-2.5">
-        {fromFail ? (
-          <button
-            type="button"
-            onClick={() => navigate(`/lesson/${data.lessonId}?testOnly=1`)}
-            className="btn-primary w-full py-3.5 cursor-pointer"
-          >
-            Retry the test
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => navigate(`/lesson/${data.lessonId}`)}
-            className="btn-primary w-full py-3.5 cursor-pointer"
-          >
-            {data.isCompleted ? 'Practice this lesson again' : 'Start lesson'}
-          </button>
-        )}
-        <button type="button" onClick={() => navigate('/')} className="btn-secondary w-full py-3 cursor-pointer">
-          Back to path
-        </button>
-      </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Sparkles, Volume2 } from 'lucide-react';
 import { playAudio } from '../lib/speech';
 
 export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?: boolean }) {
@@ -12,12 +13,12 @@ export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?:
         e.stopPropagation();
         playAudio(hanzi);
       }}
-      style={{ background: 'var(--select-soft)', borderColor: 'var(--border)' }}
+      style={{ background: 'var(--select-soft)', borderColor: 'var(--border)', color: 'var(--select)' }}
       className={`inline-grid place-items-center rounded-[10px] border hover:-translate-y-0.5 active:translate-y-0 transition cursor-pointer flex-none ${
-        small ? 'w-9 h-9 text-base' : 'w-11 h-11 text-xl'
+        small ? 'w-9 h-9' : 'w-11 h-11'
       }`}
     >
-      🔊
+      <Volume2 size={small ? 18 : 20} strokeWidth={2} />
     </button>
   );
 }
@@ -25,7 +26,8 @@ export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?:
 export function PersonalBadge() {
   return (
     <span className="badge-personal inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md">
-      ⭐ About you
+      <Sparkles size={13} strokeWidth={2.2} />
+      About you
     </span>
   );
 }
@@ -37,9 +39,9 @@ export function TopBar({ back, title, right }: { back?: string; title?: string; 
         <Link
           to={back}
           aria-label="Back"
-          className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:opacity-75 transition"
+          className="w-10 h-10 rounded-[10px] grid place-items-center text-muted hover:opacity-75 transition"
         >
-          ←
+          <ArrowLeft size={20} strokeWidth={2} />
         </Link>
       ) : (
         <span className="font-extrabold text-accent text-lg tracking-tight">Lingo</span>
