@@ -261,7 +261,6 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   }
 
   async function handleNext() {
-    stopAudio();
     const nextIdx = index + 1;
     if (nextIdx >= queueRef.current.length) {
       await finish(resultsRef.current);
@@ -530,6 +529,29 @@ function StepRenderer({
           </div>
         </main>
         <FooterButton label="Let's go" onClick={onNext} />
+      </>
+    );
+  }
+
+  if (step.type === 'tip') {
+    return (
+      <>
+        <main className="flex-1 p-4 flex items-center">
+          <div className="w-full card-surface p-6 space-y-4 animate-enter-up">
+            <span className="badge-personal inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md">
+              <Lightbulb size={14} strokeWidth={2.2} />
+              Good to know
+            </span>
+            <h2 className="text-xl font-extrabold tracking-tight">{step.title}</h2>
+            <p className="text-sm leading-relaxed text-muted">{step.text}</p>
+            {step.answer && (
+              <div className="bg-subtle rounded-[10px] p-3.5 text-sm font-semibold">
+                {step.answer}
+              </div>
+            )}
+          </div>
+        </main>
+        <FooterButton label="Got it" onClick={onNext} />
       </>
     );
   }

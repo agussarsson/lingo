@@ -74,6 +74,33 @@ export function CheatSheetPage() {
         </div>
       </div>
 
+      {data.tips && data.tips.length > 0 && (
+        <section className="space-y-2.5">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted">
+            Good to know
+          </h3>
+          <div className="space-y-2.5">
+            {data.tips.map((tip, idx) => (
+              <div
+                key={idx}
+                className="card-surface p-4 space-y-2 animate-enter-up"
+              >
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  <Lightbulb size={16} strokeWidth={2.2} className="text-accent flex-none" />
+                  <span>{tip.title}</span>
+                </div>
+                <p className="text-sm text-muted leading-relaxed">{tip.body}</p>
+                {tip.example && (
+                  <p className="text-xs font-semibold bg-subtle rounded-[8px] p-2.5">
+                    {tip.example}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {data.words.length > 0 && (
         <section className="space-y-2.5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted">

@@ -130,7 +130,7 @@ export interface DialogueData {
 }
 
 export interface SessionStep {
-  type: 'intro' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
+  type: 'intro' | 'tip' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
   phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
   graded: boolean;
   srsKey?: string | null;
@@ -182,6 +182,12 @@ export interface CompleteReviewResponse {
   xpEarned: number;
 }
 
+export interface LessonTip {
+  title: string;
+  body: string;
+  example?: string | null;
+}
+
 export interface CheatSheetResponse {
   lessonId: string;
   title: string;
@@ -189,6 +195,7 @@ export interface CheatSheetResponse {
   isCompleted: boolean;
   words: ResolvedItem[];
   sentences: ResolvedSentence[];
+  tips: LessonTip[];
 }
 
 export interface LearnedWordDto {

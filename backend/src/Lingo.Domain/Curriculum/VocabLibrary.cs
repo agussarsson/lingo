@@ -11,7 +11,7 @@ public static class VocabLibrary
         ["ni"] = new("nǐ", "你", "you", "Two 3rd tones in a row: the first one sounds like a 2nd tone. \"nǐ hǎo\" sounds like \"ní hǎo\" but is still written nǐ hǎo."),
         ["wo"] = new("wǒ", "我", "I / me"),
         ["hao"] = new("hǎo", "好", "good / OK"),
-        ["hen"] = new("hěn", "很", "very", "Usually placed before adjectives just to link them: \"wǒ hěn hǎo\" = I am good."),
+        ["hen"] = new("hěn", "很", "very", "Literally 'very', but Mandarin uses hěn as a natural linker before adjectives (never shì). Unstressed 'wǒ hěn hǎo' simply means 'I'm good'."),
         ["xiexie"] = new("xièxie", "谢谢", "thank you", "The second \"xie\" is toneless (neutral tone)."),
         ["zaijian"] = new("zàijiàn", "再见", "goodbye", "Literally \"again see\"."),
         ["ma"] = new("ma", "吗", "(yes/no question word)", "Put ma at the end of a statement to turn it into a yes/no question. Neutral tone, so no tone mark."),

@@ -233,7 +233,8 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             lesson.Kind.ToString().ToLowerInvariant(),
             progress.IsLessonCompleted(lessonId),
             words,
-            content.Sentences);
+            content.Sentences,
+            lesson.Tips ?? []);
     }
 
     public async Task<WordsResponse> GetLearnedWordsAsync(Guid userId, CancellationToken ct = default)
