@@ -191,6 +191,11 @@ public static class LessonSessionGenerator
                     else
                         Add(McPinyin("practice", item, pool, profile, rng));
                 }
+                if (lesson.Tips is { Count: > 0 })
+                {
+                    foreach (var tip in lesson.Tips)
+                        Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
+                }
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
@@ -217,6 +222,11 @@ public static class LessonSessionGenerator
                 Add(Intro("practice", "🧩", lesson.Kind == LessonKind.Review ? "Put it all together" : "Phrases",
                     "See each phrase, then build it yourself from the word tiles."));
                 Add(MatchPairs("practice", Shuffle(reviewItems, rng)));
+                if (lesson.Tips is { Count: > 0 })
+                {
+                    foreach (var tip in lesson.Tips)
+                        Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
+                }
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));

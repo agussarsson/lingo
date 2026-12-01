@@ -114,7 +114,8 @@ public sealed record CheatSheetResponse(
     string Kind,
     bool IsCompleted,
     IReadOnlyList<ResolvedItem> Words,
-    IReadOnlyList<ResolvedSentence> Sentences);
+    IReadOnlyList<ResolvedSentence> Sentences,
+    IReadOnlyList<LessonTip> Tips);
 
 public sealed record LearnedWordDto(
     string Id,

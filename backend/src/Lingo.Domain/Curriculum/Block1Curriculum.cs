@@ -32,6 +32,11 @@ public sealed record DialogueTemplate(
     string Title,
     IReadOnlyList<DialogueTurnTemplate> Turns);
 
+public sealed record LessonTip(
+    string Title,
+    string Body,
+    string? Example = null);
+
 public sealed record LessonDefinition(
     string Id,
     string BlockId,
@@ -41,7 +46,8 @@ public sealed record LessonDefinition(
     IReadOnlyList<string> ReviewWords,
     IReadOnlyList<SentenceTemplate> Sentences,
     bool IsIntroSummary = false,
-    IReadOnlyList<DialogueTemplate>? Dialogues = null);
+    IReadOnlyList<DialogueTemplate>? Dialogues = null,
+    IReadOnlyList<LessonTip>? Tips = null);
 
 public sealed record BlockDefinition(
     string Id,
@@ -69,6 +75,13 @@ public static class CurriculumCatalog
                 [
                     new("b1-l1-s1", ["ni", "hao", "!"], "Hello!", "You good!"),
                     new("b1-l1-s2", ["xiexie", ",", "zaijian", "!"], "Thanks, goodbye!"),
+                ],
+                Tips:
+                [
+                    new(
+                        "Two 3rd tones in a row",
+                        "When two 3rd-tone syllables appear back-to-back, the first one rises like a 2nd tone so it's easier to say — even though it's still written with a 3rd tone.",
+                        "nǐ hǎo sounds like \"ní hǎo\""),
                 ]),
             new("b1-l2", "b1", LessonKind.Phrases, "How are you?",
                 ["ma"],
@@ -79,6 +92,17 @@ public static class CurriculumCatalog
                     new("b1-l2-s3", ["wo", "hen", "hao", "."], "I'm good.", "I very good."),
                     new("b1-l2-s4", ["wo", "hen", "hao", ",", "xiexie", "!"], "I'm good, thank you!", "I very good, thank you!"),
                     new("b1-l2-s5", ["hao", ",", "xiexie", ",", "zaijian", "!"], "OK, thanks, goodbye!"),
+                ],
+                Tips:
+                [
+                    new(
+                        "Why \"hěn\" is in \"wǒ hěn hǎo\"",
+                        "Literally hěn means \"very\", but Mandarin never uses \"am/is\" (shì) before adjectives. Instead, hěn acts as a natural linker — so unstressed \"wǒ hěn hǎo\" simply means \"I'm good\", not \"I'm VERY good\"!",
+                        "wǒ hěn hǎo = I'm good (never \"wǒ shì hǎo\")"),
+                    new(
+                        "Yes/no questions with \"ma\"",
+                        "To turn any statement into a yes/no question, just add the neutral-tone word ma at the end — no word-order changes needed.",
+                        "nǐ hǎo → nǐ hǎo ma? (How are you?)"),
                 ]),
             new("b1-l3", "b1", LessonKind.Words, "Your name",
                 ["{name}", "jiao", "shenme", "mingzi", "shi", "de", "ne"],
@@ -96,6 +120,17 @@ public static class CurriculumCatalog
                     new("b1-l4-s4", ["ni", "hao", ",", "wo", "jiao", "{name}", "."], "Hi, I'm {name}.", "You good, I am called {name}."),
                     new("b1-l4-s5", ["wo", "jiao", "{name}", ",", "ni", "ne", "?"], "I'm {name}, and you?"),
                     new("b1-l4-s6", ["hen", "gaoxing", "renshi", "ni", "!"], "Nice to meet you!", "Very glad to get to know you!"),
+                ],
+                Tips:
+                [
+                    new(
+                        "\"shì\" vs \"hěn\"",
+                        "Use shì (am/is/are) only to connect two nouns (like \"my name = ...\"). Before adjectives like good or happy, use hěn instead.",
+                        "wǒ de míngzi shì ... (noun = noun) · hěn gāoxìng (adjective)"),
+                    new(
+                        "Bouncing questions back with \"ne\"",
+                        "Add ne after a person or topic to ask \"and ...? / what about ...?\" without repeating the whole question.",
+                        "nǐ ne? = And you?"),
                 ]),
             new("b1-l5", "b1", LessonKind.Words, "Where you are from",
                 ["na", "guo", "ren", "{country}", "{nationality}", "bu"],
@@ -113,6 +148,17 @@ public static class CurriculumCatalog
                     new("b1-l6-s4", ["wo", BuSandhi, "shi", "{otherNationality}", "."], "I'm not {otherNationality}.", "I not am {otherCountry} person. (bù → bú before shì)"),
                     new("b1-l6-s5", ["wo", "ye", "shi", "{nationality}", "."], "I'm {nationality} too.", "I also am {country} person."),
                     new("b1-l6-s6", ["wo", "jiao", "{name}", ",", "wo", "shi", "{nationality}", "."], "I'm {name}, I'm {nationality}."),
+                ],
+                Tips:
+                [
+                    new(
+                        "\"bù\" shifts to \"bú\" before a 4th tone",
+                        "Because both bù and shì are sharp 4th tones, bù rises to 2nd tone (bú) so \"bú shì\" flows smoothly.",
+                        "wǒ bú shì ... = I'm not ..."),
+                    new(
+                        "\"yě\" (also) always goes before the verb",
+                        "Unlike English \"too\" at the end of a sentence, Mandarin puts yě right before the verb.",
+                        "wǒ yě shì ... = I'm also ..."),
                 ]),
             new("b1-l7", "b1", LessonKind.Words, "Home & work",
                 ["zhu", "zai", "nar", "{home}", "zuo", "gongzuo", "{occupation}"],
@@ -131,6 +177,13 @@ public static class CurriculumCatalog
                     new("b1-l8-s4", ["wo", "shi", "{occupation}", "."], "I'm {occupation}."),
                     new("b1-l8-s5", ["ni", "ye", "zhu", "zai", "{home}", "ma", "?"], "Do you live in {home} too?", "You also live at {home} (question)?"),
                     new("b1-l8-s6", ["wo", "shi", "{occupation}", ",", "ni", "ne", "?"], "I'm {occupation}, and you?"),
+                ],
+                Tips:
+                [
+                    new(
+                        "Question words stay in place",
+                        "Mandarin never flips word order for questions. Put shénme (what) or nǎr (where) in the exact spot where the answer belongs.",
+                        "nǐ zhù zài nǎr? → wǒ zhù zài ..."),
                 ]),
             new("b1-l9", "b1", LessonKind.Words, "What you like",
                 ["xihuan", "{hobby1}", "{hobby2}", "{hobby3}"],
@@ -207,6 +260,13 @@ public static class CurriculumCatalog
                 ["{age}", "wo", "ni"],
                 [
                     new("b2-l4-s1", ["wo", "{age}", "sui", "."], "I'm {age} years old.", "I {age} years-old."),
+                ],
+                Tips:
+                [
+                    new(
+                        "No \"shì\" when giving your age",
+                        "Just say Subject + Number + suì — Mandarin skips \"am/is\" for age.",
+                        "wǒ 25 suì = I'm 25 years old"),
                 ]),
             new("b2-l5", "b2", LessonKind.Phrases, "How old are you?",
                 [],
@@ -222,6 +282,13 @@ public static class CurriculumCatalog
                 ["yi", "er", "san", "si", "shi10"],
                 [
                     new("b2-l6-s1", ["{birthMonth}", ",", "{birthDay}", "."], "{birthMonth}, {birthDay}."),
+                ],
+                Tips:
+                [
+                    new(
+                        "Big → small for Chinese dates",
+                        "Mandarin always orders time from largest to smallest: Year → Month (yuè) → Day (hào).",
+                        "sì yuè shíèr hào = April 12"),
                 ]),
             new("b2-l7", "b2", LessonKind.Words, "Your birthday",
                 ["shengri", "jintian", "{birthday}"],
@@ -265,6 +332,13 @@ public static class CurriculumCatalog
                 [
                     new("b3-l1-s1", ["wo", "yao", "yi", "bei", "kafei", "."], "I want a cup of coffee.", "I want one cup coffee."),
                     new("b3-l1-s2", ["wo", "yao", "yi", "bei", "cha", "."], "I want a cup of tea.", "I want one cup tea."),
+                ],
+                Tips:
+                [
+                    new(
+                        "Measure words go between number & noun",
+                        "In Mandarin you can't put a number directly before a noun — add a measure word like bēi (cup/glass) in between.",
+                        "yī bēi kāfēi = one cup of coffee"),
                 ]),
             new("b3-l2", "b3", LessonKind.Phrases, "Ordering a drink",
                 ["haishi"],
@@ -281,6 +355,13 @@ public static class CurriculumCatalog
                 [
                     new("b3-l3-s1", ["wo", "yao", "liang", "ge", "baozi", "."], "I want two steamed buns.", "I want two (measure) steamed buns."),
                     new("b3-l3-s2", ["wo", "xihuan", "chi", "miantiao", "."], "I like eating noodles."),
+                ],
+                Tips:
+                [
+                    new(
+                        "\"liǎng\" vs \"èr\" for two",
+                        "Use èr when counting (1, 2, 3), but switch to liǎng before a measure word like gè or bēi.",
+                        "liǎng gè bāozi = two steamed buns · liǎng bēi chá = two cups of tea"),
                 ]),
             new("b3-l4", "b3", LessonKind.Phrases, "Ordering food",
                 [],
