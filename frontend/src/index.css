@@ -220,13 +220,24 @@ a {
 }
 
 .banner-review {
-  background: var(--gold-soft);
-  border: 2px solid var(--gold-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 .banner-jade {
   background: var(--jade-soft);
   border: 1px solid var(--jade-border);
+}
+
+.icon-badge-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-badge-jade {
+  background: var(--jade-soft);
+  color: var(--jade);
 }
 
 .option-card {
@@ -300,6 +311,12 @@ a {
 
 .lesson-row-default:hover:not(:disabled) {
   border-color: var(--border-strong);
+}
+
+.lesson-row-locked {
+  border-color: transparent;
+  background: var(--surface-subtle);
+  opacity: 0.62;
 }
 
 @media (prefers-reduced-motion: reduce) {

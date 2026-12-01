@@ -1,5 +1,35 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowRight,
+  BookMarked,
+  BookOpen,
+  Briefcase,
+  Calendar,
+  Check,
+  Clock,
+  CloudSun,
+  Compass,
+  Flame,
+  Hand,
+  Heart,
+  HeartPulse,
+  Layers,
+  Lock,
+  Mic,
+  Pause,
+  Plane,
+  Play,
+  RefreshCw,
+  Settings,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Target,
+  Trophy,
+  Utensils,
+  type LucideIcon,
+} from 'lucide-react';
 import { api } from '../../api/client';
 import { TopBar } from '../../components/Ui';
 
@@ -9,9 +39,22 @@ const KIND_LABEL: Record<string, string> = {
   review: 'Block review',
 };
 
+const BLOCK_ICONS: Record<string, LucideIcon> = {
+  b1: Hand,
+  b2: Utensils,
+  b3: Calendar,
+  b4: Clock,
+  b5: Compass,
+  b6: ShoppingBag,
+  b7: CloudSun,
+  b8: Heart,
+  b9: Plane,
+  b10: HeartPulse,
+  b11: Briefcase,
+};
+
 export function HomePage() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const { data: path, isLoading, error } = useQuery({ queryKey: ['path'], queryFn: api.path });
 
   if (isLoading) return <div className="text-center py-24 text-muted">Loading your path…</div>;
@@ -21,121 +64,128 @@ export function HomePage() {
   const allLessons = path.blocks.flatMap((b) => b.lessons);
   const nextNode = allLessons.find((l) => l.id === path.nextLessonId) ?? null;
 
-  async function restartLesson(lessonId: string) {
-    await api.discardSession(lessonId);
-    await qc.invalidateQueries({ queryKey: ['path'] });
-    navigate(`/lesson/${lessonId}?restart=1`);
-  }
-
-  async function restartReview() {
-    await api.discardSession('__review__');
-    await qc.invalidateQueries({ queryKey: ['path'] });
-    navigate('/review?restart=1');
-  }
-
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 animate-enter-up">
       <TopBar
         right={
-          <div className="flex items-center gap-2">
-            <span title="Day streak" className="card-surface px-3 py-1 rounded-[10px] text-sm font-bold">
-              🔥 {path.streak}
+          <div className="flex items-center gap-1.5">
+            <span
+              title="Day streak"
+              className="card-surface px-2.5 py-1.5 rounded-[10px] text-sm font-bold inline-flex items-center gap-1.5 tabular-nums"
+            >
+              <Flame size={15} strokeWidth={2.2} className="text-accent" />
+              {path.streak}
             </span>
-            <span title="XP" className="card-surface px-3 py-1 rounded-[10px] text-sm font-bold">
-              ⭐ {path.xp}
+            <span
+              title="XP"
+              className="card-surface px-2.5 py-1.5 rounded-[10px] text-sm font-bold inline-flex items-center gap-1.5 tabular-nums"
+            >
+              <Star size={15} strokeWidth={2.2} style={{ color: 'var(--gold-ink)' }} />
+              {path.xp}
             </span>
             <Link
               to="/words"
               title="My words"
               aria-label="My words"
-              className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:opacity-75 transition"
+              className="w-9 h-9 rounded-[10px] grid place-items-center text-muted hover:opacity-75 transition"
             >
-              📚
+              <BookMarked size={19} strokeWidth={2} />
             </Link>
             <Link
               to="/settings"
+              title="Settings"
               aria-label="Settings"
-              className="w-10 h-10 rounded-[10px] grid place-items-center text-xl hover:opacity-75 transition"
+              className="w-9 h-9 rounded-[10px] grid place-items-center text-muted hover:opacity-75 transition"
             >
-              ⚙️
+              <Settings size={19} strokeWidth={2} />
             </Link>
           </div>
         }
       />
 
-      <div className="mb-5">
+      <div className="mt-1 mb-6">
         <h1 className="text-2xl font-extrabold tracking-tight">Nǐ hǎo, {path.firstName}!</h1>
         {(path.reviewedToday || path.weakWordCount > 0) && (
-          <p className="text-sm text-muted mt-1 flex flex-wrap items-center gap-2">
-            {path.reviewedToday && <span>✓ Review done today</span>}
-            {path.weakWordCount > 0 && (
-              <span className="badge-personal inline-block px-2 py-0.5 rounded-md font-semibold text-xs">
-                🎯 {path.weakWordCount} weak word{path.weakWordCount > 1 ? 's' : ''}
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-muted">
+            {path.reviewedToday && (
+              <span className="inline-flex items-center gap-1 text-jade font-semibold text-xs">
+                <Check size={14} strokeWidth={2.5} />
+                Review done today
               </span>
             )}
-          </p>
+            {path.weakWordCount > 0 && (
+              <Link
+                to="/words"
+                className="badge-personal inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold text-xs hover:opacity-85 transition"
+              >
+                <Target size={13} strokeWidth={2.2} />
+                {path.weakWordCount} weak word{path.weakWordCount > 1 ? 's' : ''}
+              </Link>
+            )}
+          </div>
         )}
       </div>
 
       {/* Today Banner */}
       {path.reviewRequired ? (
-        <div className="banner-review rounded-xl p-5 mb-5 shadow-sm flex flex-wrap sm:flex-nowrap items-center gap-4">
-          <div className="text-3xl">🔁</div>
+        <div className="banner-review rounded-xl p-4 sm:p-5 mb-6 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+          <div className="w-11 h-11 rounded-[10px] icon-badge-accent grid place-items-center flex-none">
+            <RefreshCw size={20} strokeWidth={2} />
+          </div>
           <div className="flex-1 min-w-0">
             <h3 className="font-bold text-base">Daily review</h3>
             <p className="text-sm text-muted">
               {path.dueReviewCount} item{path.dueReviewCount > 1 ? 's' : ''} to refresh before today&apos;s new lesson.
             </p>
           </div>
-          <div className="flex gap-2 w-full sm:w-auto">
-            {path.hasPausedReview && (
-              <button type="button" onClick={restartReview} className="btn-secondary px-3.5 py-2.5 text-sm cursor-pointer">
-                Restart
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate('/review')}
-              className="btn-primary flex-1 sm:flex-none px-5 py-2.5 cursor-pointer"
-            >
-              {path.hasPausedReview ? 'Resume review' : 'Start review'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/review')}
+            className="btn-primary w-full sm:w-auto px-5 py-2.5 text-sm cursor-pointer"
+          >
+            {path.hasPausedReview ? 'Resume review' : 'Start review'}
+          </button>
         </div>
       ) : !path.nextLessonId ? (
-        <div className="banner-jade rounded-xl p-5 mb-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
-          <div className="text-3xl">🏆</div>
-          <div className="flex-1">
-            <h3 className="font-bold">Block 1 complete!</h3>
-            <p className="text-sm text-muted">More blocks coming soon.</p>
+        <div className="banner-jade rounded-xl p-4 sm:p-5 mb-6 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+          <div className="w-11 h-11 rounded-[10px] icon-badge-jade grid place-items-center flex-none">
+            <Trophy size={20} strokeWidth={2} />
           </div>
-          <Link to="/intro" className="btn-secondary px-4 py-2.5 text-sm">
+          <div className="flex-1 min-w-0">
+            <h3 className="font-bold">All lessons complete!</h3>
+            <p className="text-sm text-muted">Keep refreshing with daily reviews or revisit any lesson.</p>
+          </div>
+          <Link to="/intro" className="btn-secondary px-4 py-2 text-sm">
             Your intro
           </Link>
         </div>
       ) : goalReached ? (
-        <div className="banner-jade rounded-xl p-5 mb-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
-          <div className="text-3xl">🎉</div>
-          <div className="flex-1">
+        <div className="banner-jade rounded-xl p-4 sm:p-5 mb-6 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+          <div className="w-11 h-11 rounded-[10px] icon-badge-jade grid place-items-center flex-none">
+            <Sparkles size={20} strokeWidth={2} />
+          </div>
+          <div className="flex-1 min-w-0">
             <h3 className="font-bold">Daily goal reached</h3>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted truncate">
               Next up: &ldquo;{path.nextLessonTitle}&rdquo;
             </p>
           </div>
           <button
             type="button"
             onClick={() => navigate(`/lesson/${path.nextLessonId}`)}
-            className="btn-secondary px-4 py-2.5 text-sm cursor-pointer"
+            className="btn-secondary px-4 py-2 text-sm cursor-pointer"
           >
             {nextNode?.hasPausedSession ? 'Resume' : 'Keep going'}
           </button>
         </div>
       ) : (
-        <div className="card-surface p-5 mb-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
-          <div className="text-3xl">{nextNode?.hasPausedSession ? '⏸️' : '📖'}</div>
-          <div className="flex-1">
-            <h3 className="font-bold">
-              {nextNode?.hasPausedSession ? `Paused: ${path.nextLessonTitle}` : `Next: ${path.nextLessonTitle}`}
+        <div className="card-surface p-4 sm:p-5 mb-6 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+          <div className="w-11 h-11 rounded-[10px] icon-badge-accent grid place-items-center flex-none">
+            {nextNode?.hasPausedSession ? <Pause size={20} strokeWidth={2} /> : <BookOpen size={20} strokeWidth={2} />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-bold truncate">
+              {nextNode?.hasPausedSession ? `Continue: ${path.nextLessonTitle}` : `Next: ${path.nextLessonTitle}`}
             </h3>
             <p className="text-sm text-muted">
               {nextNode?.hasPausedSession && nextNode.pausedStep != null && nextNode.pausedTotal != null
@@ -143,146 +193,116 @@ export function HomePage() {
                 : `${KIND_LABEL[path.nextLessonKind ?? ''] ?? ''} · lesson ${path.lessonsToday + 1} of ${path.dailyGoal} today`}
             </p>
           </div>
-          <div className="flex gap-2 w-full sm:w-auto">
-            {nextNode?.hasPausedSession && (
-              <button
-                type="button"
-                onClick={() => restartLesson(path.nextLessonId!)}
-                className="btn-secondary px-3.5 py-2.5 text-sm cursor-pointer"
-              >
-                Restart
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate(`/lesson/${path.nextLessonId}`)}
-              className="btn-primary flex-1 sm:flex-none px-5 py-2.5 cursor-pointer"
-            >
-              {nextNode?.hasPausedSession ? 'Resume' : 'Start'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/lesson/${path.nextLessonId}`)}
+            className="btn-primary w-full sm:w-auto px-5 py-2.5 text-sm cursor-pointer"
+          >
+            {nextNode?.hasPausedSession ? 'Resume' : 'Start'}
+          </button>
         </div>
       )}
 
       {path.block1Complete && (
         <Link
           to="/intro"
-          className="card-surface block p-4 mb-5 font-bold hover:-translate-y-0.5 transition"
+          className="card-surface flex items-center justify-between gap-3 p-4 mb-6 font-bold text-sm hover:-translate-y-0.5 transition"
         >
-          🎤 Hear your full self-introduction →
+          <span className="inline-flex items-center gap-2.5">
+            <Mic size={18} strokeWidth={2} className="text-accent" />
+            Hear your full self-introduction
+          </span>
+          <ArrowRight size={17} strokeWidth={2} className="text-muted" />
         </Link>
       )}
 
-      <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted mt-7 mb-3">Your path</h2>
+      <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted mt-8 mb-5">Your path</h2>
 
-      <div className="space-y-4">
-        {path.blocks.map((block) =>
-          block.comingSoon ? (
-            <section
-              key={block.id}
-              style={{ borderColor: 'var(--border)' }}
-              className="rounded-xl p-4 border-2 border-dashed opacity-75"
-            >
-              <div className="flex items-start gap-3">
-                <span className="text-2xl">{block.emoji}</span>
-                <div className="flex-1">
-                  <h3 className="font-bold">{block.title}</h3>
-                  <p className="text-sm text-muted">{block.description}</p>
+      <div className="space-y-9">
+        {path.blocks.map((block) => {
+          const BlockIcon = BLOCK_ICONS[block.id] ?? Layers;
+
+          if (block.comingSoon) {
+            return (
+              <section
+                key={block.id}
+                style={{ borderColor: 'var(--border)' }}
+                className="rounded-xl p-4 border border-dashed opacity-70"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="w-9 h-9 rounded-[10px] bg-subtle text-muted grid place-items-center flex-none">
+                    <BlockIcon size={18} strokeWidth={2} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-bold">{block.title}</h3>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Coming soon</span>
+                    </div>
+                    <p className="text-sm text-muted mt-0.5">{block.description}</p>
+                  </div>
                 </div>
-                <span className="badge-muted text-[11px] font-bold uppercase px-2.5 py-1 rounded-md">
-                  Coming soon
+              </section>
+            );
+          }
+
+          return (
+            <section key={block.id}>
+              <div className="flex items-start gap-3 mb-3.5 px-0.5">
+                <span className="w-9 h-9 rounded-[10px] bg-subtle text-muted grid place-items-center flex-none mt-0.5">
+                  <BlockIcon size={18} strokeWidth={2} />
                 </span>
-              </div>
-            </section>
-          ) : (
-            <section key={block.id} className="card-surface p-5">
-              <div className="flex items-start gap-3 mb-4">
-                <span className="text-2xl">{block.emoji}</span>
-                <div className="flex-1">
-                  <h3 className="font-bold text-lg">{block.title}</h3>
-                  <p className="text-sm text-muted">{block.description}</p>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="font-bold text-lg tracking-tight">{block.title}</h3>
+                    <span className="text-sm font-semibold text-muted tabular-nums flex-none">
+                      {block.completedCount}/{block.totalCount}
+                    </span>
+                  </div>
+                  <p className="text-sm text-muted mt-0.5">{block.description}</p>
                 </div>
-                <span className="badge-muted text-xs font-bold px-2.5 py-1 rounded-md">
-                  {block.completedCount}/{block.totalCount}
-                </span>
               </div>
 
-              <ol className="space-y-2.5">
+              <ol className="space-y-2">
                 {block.lessons.map((lesson, idx) => {
                   const locked = lesson.status === 'locked';
                   const current = lesson.status === 'current';
                   const done = lesson.status === 'done';
                   const paused = lesson.hasPausedSession && !locked;
 
-                  if (paused) {
-                    return (
-                      <li key={lesson.id} className="animate-enter-up" style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}>
-                        <div
-                          className={`w-full flex flex-wrap sm:flex-nowrap items-center gap-3 p-3.5 rounded-[10px] border-2 transition ${
-                            current ? 'lesson-row-current' : 'lesson-row-paused'
-                          }`}
-                        >
-                          <span className="w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none bg-amber-500 text-white">
-                            ⏸
-                          </span>
-                          <span className="flex-1 min-w-0">
-                            <span className="block font-semibold truncate">{lesson.title}</span>
-                            <span className="block text-xs text-muted">
-                              Paused · step {(lesson.pausedStep ?? 0) + 1} of {lesson.pausedTotal ?? '?'}
-                            </span>
-                          </span>
-                          <div className="flex items-center gap-2 ml-auto">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (current && path.reviewRequired) {
-                                  navigate('/review');
-                                  return;
-                                }
-                                navigate(`/lesson/${lesson.id}`);
-                              }}
-                              className="btn-primary px-3.5 py-2 text-xs cursor-pointer"
-                            >
-                              Resume
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (current && path.reviewRequired) {
-                                  navigate('/review');
-                                  return;
-                                }
-                                restartLesson(lesson.id);
-                              }}
-                              className="btn-secondary px-3 py-2 text-xs cursor-pointer"
-                            >
-                              Restart
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  }
+                  const subtitle = paused
+                    ? `In progress · step ${(lesson.pausedStep ?? 0) + 1} of ${lesson.pausedTotal ?? '?'}`
+                    : KIND_LABEL[lesson.kind];
+
+                  const openLesson = () => {
+                    if (locked) return;
+                    if (current && path.reviewRequired) {
+                      navigate('/review');
+                      return;
+                    }
+                    navigate(`/lesson/${lesson.id}`);
+                  };
 
                   return (
-                    <li key={lesson.id} className="animate-enter-up" style={{ animationDelay: `${Math.min(idx * 30, 240)}ms` }}>
-                      <div className="flex items-stretch gap-2">
+                    <li
+                      key={lesson.id}
+                      className="animate-enter-up"
+                      style={{ animationDelay: `${Math.min(idx * 25, 200)}ms` }}
+                    >
+                      <div
+                        className={`flex items-center rounded-[12px] border transition ${
+                          current
+                            ? 'lesson-row-current border-[1.5px] hover:-translate-y-0.5 hover:shadow-sm'
+                            : done
+                            ? 'lesson-row-default hover:-translate-y-0.5'
+                            : 'lesson-row-locked'
+                        }`}
+                      >
                         <button
                           type="button"
                           disabled={locked}
-                          onClick={() => {
-                            if (current && path.reviewRequired) {
-                              navigate('/review');
-                              return;
-                            }
-                            navigate(`/lesson/${lesson.id}`);
-                          }}
-                          className={`flex-1 flex items-center gap-3 p-3.5 rounded-[10px] border-2 text-left transition ${
-                            current
-                              ? 'lesson-row-current hover:-translate-y-0.5 hover:shadow-sm cursor-pointer'
-                              : done
-                              ? 'lesson-row-default hover:-translate-y-0.5 cursor-pointer'
-                              : 'lesson-row-default opacity-45 cursor-default'
+                          onClick={openLesson}
+                          className={`flex-1 min-w-0 flex items-center gap-3 p-3.5 text-left ${
+                            locked ? 'cursor-default' : 'cursor-pointer'
                           }`}
                         >
                           <span
@@ -291,28 +311,40 @@ export function HomePage() {
                                 ? { backgroundColor: 'var(--jade)', color: '#fff' }
                                 : current
                                 ? { backgroundColor: 'var(--accent)', color: '#fff' }
-                                : { backgroundColor: 'var(--surface-subtle)', color: 'var(--muted)' }
+                                : { backgroundColor: 'var(--surface)', color: 'var(--muted)' }
                             }
-                            className="w-8 h-8 rounded-[8px] grid place-items-center text-sm font-extrabold flex-none"
+                            className="w-8 h-8 rounded-[8px] grid place-items-center flex-none"
                           >
-                            {done ? '✓' : current ? '▶' : '🔒'}
+                            {done ? (
+                              <Check size={16} strokeWidth={2.75} />
+                            ) : current ? (
+                              <Play size={14} strokeWidth={2.5} fill="currentColor" className="translate-x-[0.5px]" />
+                            ) : (
+                              <Lock size={14} strokeWidth={2} />
+                            )}
                           </span>
-                          <span className="flex-1">
-                            <span className="block font-semibold">{lesson.title}</span>
-                            <span className="block text-xs text-muted">{KIND_LABEL[lesson.kind]}</span>
+
+                          <span className="flex-1 min-w-0">
+                            <span className="block font-semibold truncate">{lesson.title}</span>
+                            <span className="block text-xs text-muted truncate">{subtitle}</span>
                           </span>
+
                           {done && lesson.bestScore != null && (
-                            <span className="text-xs font-bold text-jade">{Math.round(lesson.bestScore * 100)}%</span>
+                            <span className="text-xs font-bold text-jade tabular-nums flex-none">
+                              {Math.round(lesson.bestScore * 100)}%
+                            </span>
                           )}
                         </button>
+
                         {done && (
                           <Link
                             to={`/lesson/${lesson.id}/cheatsheet`}
                             title="Cheat sheet"
                             aria-label={`Cheat sheet for ${lesson.title}`}
-                            className="btn-secondary px-3 grid place-items-center text-base flex-none"
+                            style={{ borderColor: 'var(--border)' }}
+                            className="w-11 self-stretch grid place-items-center border-l text-muted hover:text-accent transition flex-none rounded-r-[12px]"
                           >
-                            📖
+                            <BookOpen size={17} strokeWidth={2} />
                           </Link>
                         )}
                       </div>
@@ -321,8 +353,8 @@ export function HomePage() {
                 })}
               </ol>
             </section>
-          ),
-        )}
+          );
+        })}
       </div>
     </div>
   );

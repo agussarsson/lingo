@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Flame, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { api } from '../../api/client';
 import type { MeResponse } from '../../types';
 import { TopBar } from '../../components/Ui';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
 
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: '☀️ Light' },
-  { value: 'dark', label: '🌙 Dark' },
-  { value: 'system', label: '💻 System' },
+const THEMES: { value: ThemePreference; label: string; Icon: LucideIcon }[] = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'system', label: 'System', Icon: Monitor },
 ];
 
 export function SettingsPage({ me }: { me: MeResponse }) {
@@ -116,7 +117,10 @@ export function SettingsPage({ me }: { me: MeResponse }) {
               <div className="text-xs text-muted">Mastered</div>
             </div>
             <div className="bg-subtle rounded-[10px] p-3 text-center">
-              <div className="text-2xl font-extrabold text-accent">🔥 {stats.currentStreak}</div>
+              <div className="text-2xl font-extrabold text-accent inline-flex items-center justify-center gap-1 tabular-nums">
+                <Flame size={20} strokeWidth={2.2} />
+                {stats.currentStreak}
+              </div>
               <div className="text-xs text-muted">Day streak</div>
             </div>
           </div>
@@ -126,14 +130,15 @@ export function SettingsPage({ me }: { me: MeResponse }) {
       <section className="card-surface p-6 space-y-3">
         <h2 className="text-lg font-bold">Appearance</h2>
         <div className="grid grid-cols-3 gap-2">
-          {THEMES.map((t) => (
+          {THEMES.map(({ value, label, Icon }) => (
             <button
-              key={t.value}
+              key={value}
               type="button"
-              onClick={() => chooseTheme(t.value)}
-              className={`chip-choice py-2.5 text-sm font-semibold cursor-pointer ${theme === t.value ? 'is-active' : ''}`}
+              onClick={() => chooseTheme(value)}
+              className={`chip-choice py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer ${theme === value ? 'is-active' : ''}`}
             >
-              {t.label}
+              <Icon size={15} strokeWidth={2} />
+              {label}
             </button>
           ))}
         </div>
