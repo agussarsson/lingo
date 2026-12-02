@@ -1,6 +1,7 @@
 let cachedVoice: SpeechSynthesisVoice | null = null;
 // Keep a strong reference to prevent iOS Safari from garbage-collecting the active utterance.
 let activeUtterance: SpeechSynthesisUtterance | null = null;
+let audioCtx: AudioContext | null = null;
 
 function isIOS(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -8,6 +9,29 @@ function isIOS(): boolean {
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   );
+}
+
+/**
+ * Plays a 1-sample silent buffer via Web Audio API inside a user gesture so iOS
+ * wakes its AVAudioSession immediately and doesn't swallow the start of TTS words.
+ */
+function warmAudioSession() {
+  if (typeof window === 'undefined') return;
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') {
+      void audioCtx.resume();
+    }
+    const buf = audioCtx.createBuffer(1, 1, 22050);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.start(0);
+  } catch {
+    // Best-effort wake-up; never block TTS
+  }
 }
 
 function pickVoice(): SpeechSynthesisVoice | null {
@@ -35,41 +59,41 @@ export function initSpeech() {
  */
 export function playAudio(hanziText: string, fromUserGesture = true) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !hanziText) return;
-  if (!fromUserGesture && isIOS()) return;
+  const ios = isIOS();
+  if (!fromUserGesture && ios) return;
 
   const synth = window.speechSynthesis;
   if (!cachedVoice) pickVoice();
+
+  if (fromUserGesture && ios) {
+    warmAudioSession();
+  }
 
   if (synth.paused) {
     synth.resume();
   }
 
-  const speakNow = () => {
-    const u = new SpeechSynthesisUtterance(hanziText);
-    u.lang = 'zh-CN';
-    if (cachedVoice) u.voice = cachedVoice;
-    u.rate = 0.82;
-    u.onend = () => {
-      if (activeUtterance === u) activeUtterance = null;
-    };
-    u.onerror = () => {
-      if (activeUtterance === u) activeUtterance = null;
-    };
-    activeUtterance = u;
-    synth.speak(u);
-  };
-
-  // On iOS Safari, calling cancel() unconditionally right before speak() can swallow the new utterance.
-  // Only cancel when actually speaking/pending, then yield a micro-tick before speaking.
+  // Cancel any in-flight utterance synchronously so speak() stays inside the iOS user gesture.
   if (synth.speaking || synth.pending) {
     synth.cancel();
-    if (isIOS()) {
-      window.setTimeout(speakNow, 60);
-      return;
-    }
   }
 
-  speakNow();
+  // On iOS, short 1–4 char words can lose their leading consonant while the audio hardware ramps up;
+  // a leading Chinese comma adds a brief silent lead-in without speaking extra text.
+  const textToSpeak = ios && hanziText.length <= 4 ? `，${hanziText}` : hanziText;
+
+  const u = new SpeechSynthesisUtterance(textToSpeak);
+  u.lang = 'zh-CN';
+  if (cachedVoice) u.voice = cachedVoice;
+  u.rate = 0.82;
+  u.onend = () => {
+    if (activeUtterance === u) activeUtterance = null;
+  };
+  u.onerror = () => {
+    if (activeUtterance === u) activeUtterance = null;
+  };
+  activeUtterance = u;
+  synth.speak(u);
 }
 
 export function stopAudio() {
