@@ -261,6 +261,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   }
 
   async function handleNext() {
+    stopAudio();
     const nextIdx = index + 1;
     if (nextIdx >= queueRef.current.length) {
       await finish(resultsRef.current);
