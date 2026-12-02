@@ -36,12 +36,15 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
     public async Task<ProfileDto> SaveProfileAsync(Guid userId, ProfileDto dto, CancellationToken ct = default)
     {
         var existing = await repo.GetProfileAsync(userId, ct);
+        var today = clock.TodayIn(dto.TimeZoneId ?? existing?.TimeZoneId);
         if (existing is null)
         {
             var created = LearnerProfile.Create(
                 userId, dto.FirstName, dto.Birthday, dto.Gender,
                 dto.CountryCode, dto.City, dto.OccupationCode,
-                dto.HobbyCodes, dto.DailyGoal, clock.Today);
+                dto.HobbyCodes, dto.DailyGoal, today);
+            if (!string.IsNullOrWhiteSpace(dto.TimeZoneId))
+                created.SetTimeZone(dto.TimeZoneId);
             await repo.UpsertProfileAsync(created, ct);
             await repo.SaveChangesAsync(ct);
             return ToDto(created);
@@ -50,9 +53,19 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         existing.Update(
             dto.FirstName, dto.Birthday, dto.Gender,
             dto.CountryCode, dto.City, dto.OccupationCode,
-            dto.HobbyCodes, dto.DailyGoal, clock.Today);
+            dto.HobbyCodes, dto.DailyGoal, today);
+        if (!string.IsNullOrWhiteSpace(dto.TimeZoneId))
+            existing.SetTimeZone(dto.TimeZoneId);
         await repo.SaveChangesAsync(ct);
         return ToDto(existing);
+    }
+
+    public async Task<string> UpdateTimeZoneAsync(Guid userId, string timeZoneId, CancellationToken ct = default)
+    {
+        var profile = await RequireProfileAsync(userId, ct);
+        profile.SetTimeZone(timeZoneId);
+        await repo.SaveChangesAsync(ct);
+        return profile.TimeZoneId;
     }
 
     public async Task<PathResponse> GetPathAsync(Guid userId, CancellationToken ct = default)
@@ -61,7 +74,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var activeSessions = (await repo.GetActiveSessionsAsync(userId, ct))
             .ToDictionary(s => s.LessonId);
-        var today = clock.Today;
+        var today = clock.TodayIn(profile.TimeZoneId);
 
         var completionMap = progress.Completions.ToDictionary(c => c.LessonId);
         var nextLesson = CurriculumCatalog.Lessons.FirstOrDefault(l => !completionMap.ContainsKey(l.Id));
@@ -114,10 +127,11 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
 
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
-        progress.EnsureCanStartLesson(lessonId, clock.Today);
+        var today = clock.TodayIn(profile.TimeZoneId);
+        progress.EnsureCanStartLesson(lessonId, today);
 
         var lesson = CurriculumCatalog.Lessons[idx];
-        var dueWeakKeys = progress.DueWeakWordItems(clock.Today).Select(r => r.ItemKey).ToList();
+        var dueWeakKeys = progress.DueWeakWordItems(today).Select(r => r.ItemKey).ToList();
         var refreshKeys = progress.OlderRefreshWordItems().Select(r => r.ItemKey).ToList();
         var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys);
         return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps);
@@ -134,13 +148,14 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             ?? throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
 
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+        var today = clock.TodayIn(profile.TimeZoneId);
         var srsKeys = LessonSessionGenerator.SrsKeysForLesson(lesson, profile);
-        var outcome = progress.CompleteLesson(lessonId, req.Score, srsKeys, clock.Today);
+        var outcome = progress.CompleteLesson(lessonId, req.Score, srsKeys, today);
 
         progress.RecordMeaningSignals(
             req.MeaningMissedKeys ?? [],
             req.MeaningSucceededKeys ?? [],
-            clock.Today);
+            today);
 
         if (outcome.Passed)
             await repo.DeleteActiveSessionAsync(userId, lessonId, ct);
@@ -157,19 +172,22 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
     {
         var profile = await RequireProfileAsync(userId, ct);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
-        var steps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, clock.Today);
+        var today = clock.TodayIn(profile.TimeZoneId);
+        var steps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, today);
         return new SessionResponse("Daily review", "review", null, false, steps);
     }
 
     public async Task<CompleteReviewResponse> CompleteDailyReviewAsync(
         Guid userId, CompleteReviewRequest req, CancellationToken ct = default)
     {
+        var profile = await repo.GetProfileAsync(userId, ct);
+        var today = clock.TodayIn(profile?.TimeZoneId);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var outcome = progress.CompleteDailyReview(
             req.Answers.Select(a => (a.SrsKey, a.Correct, a.IsToneOnly)).ToList(),
-            clock.Today);
+            today);
         if (req.ExtraMeaningMissedKeys is { Count: > 0 })
-            progress.RecordMeaningSignals(req.ExtraMeaningMissedKeys, [], clock.Today);
+            progress.RecordMeaningSignals(req.ExtraMeaningMissedKeys, [], today);
         await repo.DeleteActiveSessionAsync(userId, "__review__", ct);
         await repo.SaveChangesAsync(ct);
         return new CompleteReviewResponse(outcome.CorrectCount, outcome.TotalCount, outcome.XpEarned);
@@ -276,6 +294,8 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
 
     public async Task<StatsResponse> GetStatsAsync(Guid userId, CancellationToken ct = default)
     {
+        var profile = await repo.GetProfileAsync(userId, ct);
+        var today = clock.TodayIn(profile?.TimeZoneId);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var wordReviews = progress.ReviewItems
             .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal))
@@ -287,7 +307,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             WordsLearned: wordReviews.Count,
             WordsMastered: wordReviews.Count(r => r.LeitnerBox >= 4 && r.WeakLevel == 0),
             WeakWords: wordReviews.Count(r => r.WeakLevel > 0),
-            CurrentStreak: progress.CurrentStreak(clock.Today),
+            CurrentStreak: progress.CurrentStreak(today),
             Xp: progress.Xp);
     }
 
@@ -304,7 +324,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         ?? throw new DomainException("profile_required", "Complete onboarding first.");
 
     private static ProfileDto ToDto(LearnerProfile p) =>
-        new(p.FirstName, p.Birthday, p.Gender, p.CountryCode, p.City, p.OccupationCode, p.HobbyCodes, p.DailyGoal);
+        new(p.FirstName, p.Birthday, p.Gender, p.CountryCode, p.City, p.OccupationCode, p.HobbyCodes, p.DailyGoal, p.TimeZoneId);
 
     private static string Capitalize(string s) =>
         string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s[1..];

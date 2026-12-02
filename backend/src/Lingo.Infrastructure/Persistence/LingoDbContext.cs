@@ -1,5 +1,6 @@
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
+using Lingo.Domain.Notifications;
 using Lingo.Domain.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -16,6 +17,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
     public DbSet<ReviewItem> ReviewItems => Set<ReviewItem>();
     public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -31,6 +33,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
             e.Property(x => x.City).HasMaxLength(40);
             e.Property(x => x.OccupationCode).HasMaxLength(32).IsRequired();
             e.Property(x => x.HobbyCodes).IsRequired();
+            e.Property(x => x.TimeZoneId).HasMaxLength(64).HasDefaultValue(LearnerProfile.DefaultTimeZoneId).IsRequired();
             e.HasOne<ApplicationUser>()
                 .WithOne()
                 .HasForeignKey<LearnerProfile>(x => x.UserId)
@@ -99,6 +102,21 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
             e.Property(x => x.UserAgent).HasMaxLength(256);
             e.Property(x => x.Details).HasMaxLength(500).IsRequired();
             e.HasIndex(x => new { x.EventType, x.IpAddress, x.OccurredAt });
+        });
+
+        builder.Entity<PushSubscription>(e =>
+        {
+            e.ToTable("push_subscriptions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Endpoint).HasMaxLength(2048).IsRequired();
+            e.Property(x => x.P256dh).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Auth).HasMaxLength(128).IsRequired();
+            e.Property(x => x.ReminderHours).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => new { x.UserId, x.Endpoint }).IsUnique();
+            e.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

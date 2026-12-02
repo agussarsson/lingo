@@ -7,6 +7,14 @@ export interface ProfileDto {
   occupationCode: string;
   hobbyCodes: string[];
   dailyGoal: number;
+  timeZoneId?: string | null;
+}
+
+export interface PushStatusResponse {
+  configured: boolean;
+  publicKey?: string | null;
+  subscribed: boolean;
+  reminderHours: number[];
 }
 
 export interface MeResponse {

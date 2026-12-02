@@ -8,6 +8,7 @@ using Lingo.Application.Contracts;
 using Lingo.Application.Services;
 using Lingo.Application.Validators;
 using Lingo.Domain.Common;
+using Lingo.Domain.Notifications;
 using Lingo.Infrastructure;
 using Lingo.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -407,6 +408,16 @@ api.MapPut("/profile", async (
     return Results.Ok(saved);
 }).RequireAuthorization();
 
+api.MapPut("/profile/timezone", async (
+    UpdateTimeZoneRequest req,
+    ClaimsPrincipal principal,
+    LearningAppService learning,
+    CancellationToken ct) =>
+{
+    var tz = await learning.UpdateTimeZoneAsync(GetUserId(principal), req.TimeZoneId, ct);
+    return Results.Ok(new { timeZoneId = tz });
+}).RequireAuthorization();
+
 api.MapGet("/profile/introduction", async (ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
     Results.Ok(await learning.GetIntroductionAsync(GetUserId(principal), ct)))
     .RequireAuthorization();
@@ -511,6 +522,215 @@ api.MapPost("/progress/reset", async (ClaimsPrincipal principal, LearningAppServ
     await learning.ResetProgressAsync(GetUserId(principal), ct);
     return Results.Ok(new { ok = true });
 }).RequireAuthorization();
+
+// ---------------- Web Push Notifications & Daily Reminders ----------------
+var pushGroup = api.MapGroup("/push").RequireAuthorization();
+
+pushGroup.MapGet("/status", async (
+    ClaimsPrincipal principal,
+    LingoDbContext db,
+    IPushNotificationService push,
+    CancellationToken ct) =>
+{
+    var userId = GetUserId(principal);
+    var subs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+    var hours = subs.Count > 0
+        ? subs[0].ParsedReminderHours()
+        : PushSubscription.DefaultReminderHours;
+    return Results.Ok(new PushStatusResponse(push.IsConfigured, push.PublicKey, subs.Count > 0, hours));
+});
+
+pushGroup.MapPost("/subscribe", async (
+    PushSubscribeRequest req,
+    ClaimsPrincipal principal,
+    LingoDbContext db,
+    CancellationToken ct) =>
+{
+    var userId = GetUserId(principal);
+    var existing = await db.PushSubscriptions
+        .FirstOrDefaultAsync(s => s.UserId == userId && s.Endpoint == req.Endpoint.Trim(), ct);
+
+    if (existing is null)
+    {
+        var userSubs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+        var defaultHours = req.ReminderHours ?? (userSubs.Count > 0 ? userSubs[0].ParsedReminderHours() : PushSubscription.DefaultReminderHours);
+        var sub = PushSubscription.Create(userId, req.Endpoint, req.P256dh, req.Auth, defaultHours);
+        db.PushSubscriptions.Add(sub);
+    }
+    else
+    {
+        existing.UpdateKeys(req.Endpoint, req.P256dh, req.Auth);
+        if (req.ReminderHours is not null)
+            existing.SetReminderHours(req.ReminderHours);
+    }
+
+    await db.SaveChangesAsync(ct);
+    var current = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+    return Results.Ok(new { ok = true, reminderHours = current[0].ParsedReminderHours() });
+});
+
+pushGroup.MapPut("/preferences", async (
+    PushPreferencesRequest req,
+    ClaimsPrincipal principal,
+    LingoDbContext db,
+    CancellationToken ct) =>
+{
+    var userId = GetUserId(principal);
+    var subs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+    foreach (var sub in subs)
+        sub.SetReminderHours(req.ReminderHours ?? []);
+    await db.SaveChangesAsync(ct);
+    var hours = subs.Count > 0 ? subs[0].ParsedReminderHours() : [];
+    return Results.Ok(new { ok = true, reminderHours = hours });
+});
+
+pushGroup.MapDelete("/subscribe", async (
+    ClaimsPrincipal principal,
+    LingoDbContext db,
+    CancellationToken ct) =>
+{
+    var userId = GetUserId(principal);
+    var subs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+    if (subs.Count > 0)
+    {
+        db.PushSubscriptions.RemoveRange(subs);
+        await db.SaveChangesAsync(ct);
+    }
+    return Results.Ok(new { ok = true });
+});
+
+pushGroup.MapPost("/test", async (
+    ClaimsPrincipal principal,
+    LingoDbContext db,
+    IPushNotificationService push,
+    CancellationToken ct) =>
+{
+    if (!push.IsConfigured)
+        return Results.Json(new ProblemDetails
+        {
+            Status = StatusCodes.Status503ServiceUnavailable,
+            Title = "push_not_configured",
+            Detail = "Push notifications are not configured on the server yet.",
+        }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+    var userId = GetUserId(principal);
+    var subs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+    if (subs.Count == 0)
+        return Results.BadRequest(new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "not_subscribed",
+            Detail = "Enable notifications on this device first.",
+        });
+
+    var sent = 0;
+    var removed = 0;
+    foreach (var sub in subs)
+    {
+        var outcome = await push.SendAsync(
+            sub,
+            "Lingo reminders are live!",
+            "Nǐ hǎo! You're all set to get daily Mandarin reminders.",
+            "/",
+            ct);
+        if (outcome == PushDeliveryResult.Sent) sent++;
+        else if (outcome == PushDeliveryResult.Expired)
+        {
+            db.PushSubscriptions.Remove(sub);
+            removed++;
+        }
+    }
+    if (removed > 0) await db.SaveChangesAsync(ct);
+    return Results.Ok(new { sent, removedExpired = removed });
+}).RequireRateLimiting("auth");
+
+api.MapPost("/jobs/send-reminders", async (
+    HttpContext http,
+    IConfiguration config,
+    LingoDbContext db,
+    ILearnerRepository repo,
+    IClock clock,
+    IPushNotificationService push,
+    CancellationToken ct) =>
+{
+    var expectedSecret = config["Jobs:CronSecret"] ?? Environment.GetEnvironmentVariable("CRON_SECRET");
+    var suppliedSecret = http.Request.Headers["X-Cron-Secret"].ToString().Trim();
+    if (string.IsNullOrWhiteSpace(expectedSecret) || !FixedTimeEquals(suppliedSecret, expectedSecret.Trim()))
+        return Results.Unauthorized();
+
+    if (!push.IsConfigured)
+        return Results.Ok(new ReminderRunResponse(0, 0, 0));
+
+    var allSubs = await db.PushSubscriptions.ToListAsync(ct);
+    var checkedUsers = 0;
+    var sent = 0;
+    var removedExpired = 0;
+
+    foreach (var group in allSubs.GroupBy(s => s.UserId))
+    {
+        checkedUsers++;
+        var userId = group.Key;
+        var profile = await repo.GetProfileAsync(userId, ct);
+        if (profile is null) continue;
+
+        var today = clock.TodayIn(profile.TimeZoneId);
+        var localHour = clock.CurrentHourIn(profile.TimeZoneId);
+        var progress = await repo.GetOrCreateProgressAsync(userId, ct);
+
+        var reviewRequired = progress.IsReviewRequired(today);
+        var goalReached = progress.LessonsCompletedToday(today) >= profile.DailyGoal;
+        if (!reviewRequired && goalReached)
+            continue;
+
+        var dueCount = progress.DueReviewItems(today).Count;
+        var streak = progress.CurrentStreak(today);
+
+        string title;
+        string body;
+        string url;
+        if (localHour >= 22 && streak > 0)
+        {
+            title = $"Keep your {streak}-day streak alive!";
+            body = reviewRequired
+                ? $"Quick review ({dueCount} items) + today's lesson before midnight."
+                : "Just a few minutes of Mandarin before midnight.";
+            url = reviewRequired ? "/review" : "/";
+        }
+        else if (reviewRequired)
+        {
+            title = "Time for your daily Mandarin review";
+            body = $"{dueCount} item{(dueCount == 1 ? "" : "s")} ready to refresh before today's lesson.";
+            url = "/review";
+        }
+        else
+        {
+            title = "Ready for today's Mandarin lesson?";
+            body = $"Nǐ hǎo, {profile.FirstName}! Keep building your Pīnyīn Path.";
+            url = "/";
+        }
+
+        foreach (var sub in group)
+        {
+            if (!sub.ShouldNotifyAt(today, localHour))
+                continue;
+
+            var outcome = await push.SendAsync(sub, title, body, url, ct);
+            if (outcome == PushDeliveryResult.Sent)
+            {
+                sub.MarkNotified(today, localHour);
+                sent++;
+            }
+            else if (outcome == PushDeliveryResult.Expired)
+            {
+                db.PushSubscriptions.Remove(sub);
+                removedExpired++;
+            }
+        }
+    }
+
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(new ReminderRunResponse(checkedUsers, sent, removedExpired));
+});
 
 // Serve built React SPA from wwwroot in production container
 if (Directory.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot")))

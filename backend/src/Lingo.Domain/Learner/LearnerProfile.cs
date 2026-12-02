@@ -18,8 +18,10 @@ public sealed partial class LearnerProfile
     public string OccupationCode { get; private set; } = string.Empty;
     public List<string> HobbyCodes { get; private set; } = [];
     public int DailyGoal { get; private set; } = 1;
+    public string TimeZoneId { get; private set; } = DefaultTimeZoneId;
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    public const string DefaultTimeZoneId = "Europe/Stockholm";
     private static readonly HashSet<string> AllowedGenders = ["female", "male", "other", "unspecified"];
 
     private LearnerProfile() { } // EF Core
@@ -99,6 +101,19 @@ public sealed partial class LearnerProfile
         OccupationCode = normalizedOccupation;
         HobbyCodes = hobbies;
         DailyGoal = dailyGoal;
+        UpdatedAt = DateTimeOffset.UtcNow;
+    }
+
+    public void SetTimeZone(string timeZoneId)
+    {
+        var clean = timeZoneId?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(clean) || clean.Length > 64 || !TimeZoneInfo.TryFindSystemTimeZoneById(clean, out _))
+            throw new DomainException("invalid_timezone", "Invalid timezone identifier.");
+
+        if (string.Equals(TimeZoneId, clean, StringComparison.Ordinal))
+            return;
+
+        TimeZoneId = clean;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 

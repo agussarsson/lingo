@@ -16,7 +16,14 @@ public sealed record ProfileDto(
     string? City,
     string OccupationCode,
     IReadOnlyList<string> HobbyCodes,
-    int DailyGoal);
+    int DailyGoal,
+    string? TimeZoneId = null);
+
+public sealed record UpdateTimeZoneRequest(string TimeZoneId);
+public sealed record PushStatusResponse(bool Configured, string? PublicKey, bool Subscribed, IReadOnlyList<int> ReminderHours);
+public sealed record PushSubscribeRequest(string Endpoint, string P256dh, string Auth, IReadOnlyList<int>? ReminderHours = null);
+public sealed record PushPreferencesRequest(IReadOnlyList<int> ReminderHours);
+public sealed record ReminderRunResponse(int Checked, int Sent, int RemovedExpired);
 
 public sealed record CatalogOptionDto(string Code, string Label, string? Emoji = null);
 public sealed record ProfileOptionsResponse(
