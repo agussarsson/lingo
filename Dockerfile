@@ -23,6 +23,9 @@ RUN dotnet publish src/Lingo.Api/Lingo.Api.csproj -c Release -o /app/publish --n
 FROM mcr.microsoft.com/dotnet/aspnet:9.0-alpine AS runtime
 WORKDIR /app
 
+# Full IANA timezone database so user local timezones (e.g. Europe/Stockholm) work cleanly on Alpine
+RUN apk add --no-cache tzdata
+
 # Non-root user for security
 RUN adduser -D -H -u 10001 appuser
 COPY --from=backend /app/publish ./

@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flame, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Bell, BellOff, Flame, Monitor, Moon, Send, Sun, type LucideIcon } from 'lucide-react';
 import { api } from '../../api/client';
 import type { MeResponse } from '../../types';
 import { TopBar } from '../../components/Ui';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
+import { isIOSNonStandalone, isPushSupported, subscribeBrowserPush, unsubscribeBrowserPush } from '../../lib/push';
+
+const REMINDER_HOURS = [15, 16, 17, 18, 19, 20, 21, 22, 23];
 
 const THEMES: { value: ThemePreference; label: string; Icon: LucideIcon }[] = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -18,7 +21,82 @@ export function SettingsPage({ me }: { me: MeResponse }) {
   const qc = useQueryClient();
   const { data: options } = useQuery({ queryKey: ['options'], queryFn: api.profileOptions });
   const { data: stats } = useQuery({ queryKey: ['stats'], queryFn: api.stats });
+  const { data: pushStatus, refetch: refetchPush } = useQuery({ queryKey: ['pushStatus'], queryFn: api.pushStatus });
   const p = me.profile!;
+
+  const [reminderHours, setReminderHours] = useState<number[]>([15, 20, 22, 23]);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMsg, setPushMsg] = useState('');
+  const [pushErr, setPushErr] = useState('');
+
+  useEffect(() => {
+    if (pushStatus?.reminderHours) {
+      setReminderHours(pushStatus.reminderHours);
+    }
+  }, [pushStatus]);
+
+  async function enablePush() {
+    if (!pushStatus?.publicKey) return;
+    setPushErr('');
+    setPushMsg('');
+    setPushBusy(true);
+    try {
+      const sub = await subscribeBrowserPush(pushStatus.publicKey);
+      await api.pushSubscribe({ ...sub, reminderHours });
+      await refetchPush();
+      setPushMsg('Daily reminders enabled on this device.');
+    } catch (err) {
+      setPushErr(err instanceof Error ? err.message : 'Could not enable notifications.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePush() {
+    setPushErr('');
+    setPushMsg('');
+    setPushBusy(true);
+    try {
+      await unsubscribeBrowserPush();
+      await api.pushUnsubscribe();
+      await refetchPush();
+      setPushMsg('Daily reminders turned off.');
+    } catch (err) {
+      setPushErr(err instanceof Error ? err.message : 'Could not turn off notifications.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function toggleReminderHour(hour: number) {
+    const next = reminderHours.includes(hour)
+      ? reminderHours.filter((h) => h !== hour)
+      : [...reminderHours, hour].sort((a, b) => a - b);
+    setReminderHours(next);
+    setPushErr('');
+    setPushMsg('');
+    if (pushStatus?.subscribed) {
+      try {
+        await api.pushUpdatePreferences(next);
+      } catch (err) {
+        setPushErr(err instanceof Error ? err.message : 'Could not save reminder times.');
+      }
+    }
+  }
+
+  async function sendTestPush() {
+    setPushErr('');
+    setPushMsg('');
+    setPushBusy(true);
+    try {
+      const res = await api.pushTest();
+      setPushMsg(res.sent > 0 ? 'Test notification sent!' : 'No active subscription received the test.');
+    } catch (err) {
+      setPushErr(err instanceof Error ? err.message : 'Could not send test notification.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
   const [firstName, setFirstName] = useState(p.firstName);
@@ -142,6 +220,93 @@ export function SettingsPage({ me }: { me: MeResponse }) {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="card-surface p-6 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Daily reminders</h2>
+            <p className="text-sm text-muted">
+              Only sent if you haven&apos;t finished today&apos;s goal yet. Synced to{' '}
+              <strong style={{ color: 'var(--ink)' }}>{p.timeZoneId || 'Europe/Stockholm'}</strong>.
+            </p>
+          </div>
+          <span className="w-9 h-9 rounded-[10px] icon-badge-accent grid place-items-center flex-none">
+            {pushStatus?.subscribed ? <Bell size={18} strokeWidth={2} /> : <BellOff size={18} strokeWidth={2} />}
+          </span>
+        </div>
+
+        {isIOSNonStandalone() ? (
+          <p className="text-sm bg-subtle rounded-[10px] p-3 text-muted">
+            On iPhone, open Lingo from your Home Screen first (Safari → Share → <strong>Add to Home Screen</strong>) to enable notifications.
+          </p>
+        ) : !isPushSupported() ? (
+          <p className="text-sm bg-subtle rounded-[10px] p-3 text-muted">
+            Push notifications aren&apos;t supported in this browser.
+          </p>
+        ) : pushStatus && !pushStatus.configured ? (
+          <p className="text-sm bg-subtle rounded-[10px] p-3 text-muted">
+            Push keys aren&apos;t configured on the server yet.
+          </p>
+        ) : (
+          <>
+            <div>
+              <span className="block font-semibold text-sm mb-2">Reminder hours (local time)</span>
+              <div className="grid grid-cols-3 gap-2">
+                {REMINDER_HOURS.map((h) => {
+                  const active = reminderHours.includes(h);
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => toggleReminderHour(h)}
+                      className={`chip-choice py-2 text-sm font-semibold tabular-nums cursor-pointer ${active ? 'is-active' : ''}`}
+                    >
+                      {String(h).padStart(2, '0')}:00
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {pushErr && <p role="alert" className="text-sm font-semibold text-accent">{pushErr}</p>}
+            {pushMsg && <p className="text-sm font-semibold text-jade">{pushMsg}</p>}
+
+            <div className="flex flex-wrap gap-2">
+              {pushStatus?.subscribed ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={sendTestPush}
+                    className="btn-primary flex-1 py-2.5 text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Send size={15} strokeWidth={2} />
+                    Send test
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={disablePush}
+                    className="btn-secondary px-4 py-2.5 text-sm cursor-pointer"
+                  >
+                    Turn off
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={pushBusy || !pushStatus?.publicKey}
+                  onClick={enablePush}
+                  className="btn-primary w-full py-2.5 text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Bell size={16} strokeWidth={2} />
+                  {pushBusy ? 'Enabling…' : 'Enable notifications'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
       <section className="card-surface p-6 space-y-4">

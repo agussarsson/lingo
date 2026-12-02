@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api/client';
 import { AuthPage } from './features/auth/AuthPage';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
@@ -11,6 +12,8 @@ import { CheatSheetPage } from './features/cheatsheet/CheatSheetPage';
 import { WordsPage } from './features/words/WordsPage';
 
 export function App() {
+  const qc = useQueryClient();
+  const syncedTzRef = useRef<string | null>(null);
   const { data: me, isLoading, error } = useQuery({
     queryKey: ['me'],
     queryFn: async () => {
@@ -23,6 +26,27 @@ export function App() {
     },
     retry: false,
   });
+
+  // Automatically sync device timezone when traveling so midnight resets & reminders stay local
+  useEffect(() => {
+    if (!me?.hasProfile || !me.profile) return;
+    let deviceTz: string | undefined;
+    try {
+      deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      return;
+    }
+    if (!deviceTz || deviceTz === me.profile.timeZoneId || syncedTzRef.current === deviceTz) return;
+    syncedTzRef.current = deviceTz;
+    api
+      .updateTimeZone(deviceTz)
+      .then(({ timeZoneId }) => {
+        qc.setQueryData(['me'], { ...me, profile: { ...me.profile!, timeZoneId } });
+      })
+      .catch(() => {
+        // Best-effort timezone sync
+      });
+  }, [me, qc]);
 
   if (isLoading) {
     return <div className="text-center py-36 text-muted">Loading…</div>;

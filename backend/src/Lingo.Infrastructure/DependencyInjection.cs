@@ -1,5 +1,6 @@
 using Lingo.Application.Abstractions;
 using Lingo.Application.Services;
+using Lingo.Infrastructure.Notifications;
 using Lingo.Infrastructure.Persistence;
 using Lingo.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -80,7 +81,9 @@ public static class DependencyInjection
 
         services.AddAuthorization();
         services.AddHttpClient("Resend");
+        services.AddHttpClient("WebPush");
         services.AddScoped<ISecurityAlertService, SecurityAlertService>();
+        services.AddSingleton<IPushNotificationService, WebPushNotificationService>();
         services.AddScoped<ILearnerRepository, LearnerRepository>();
         services.AddScoped<LearningAppService>();
         services.AddSingleton<IClock, SystemClock>();

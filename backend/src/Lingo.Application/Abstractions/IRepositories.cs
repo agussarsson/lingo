@@ -1,11 +1,28 @@
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
+using Lingo.Domain.Notifications;
 
 namespace Lingo.Application.Abstractions;
 
 public interface IClock
 {
     DateOnly Today { get; }
+    DateOnly TodayIn(string? timeZoneId) => Today;
+    int CurrentHourIn(string? timeZoneId) => 12;
+}
+
+public enum PushDeliveryResult
+{
+    Sent,
+    Expired,
+    Failed
+}
+
+public interface IPushNotificationService
+{
+    bool IsConfigured { get; }
+    string? PublicKey { get; }
+    Task<PushDeliveryResult> SendAsync(PushSubscription subscription, string title, string body, string url, CancellationToken ct = default);
 }
 
 public interface ILearnerRepository

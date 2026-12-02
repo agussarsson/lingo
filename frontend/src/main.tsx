@@ -9,6 +9,14 @@ import './index.css';
 initTheme();
 initSpeech();
 
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Service worker registration is best-effort
+    });
+  });
+}
+
 // Touch browsers delay CSS :active in case of scroll; apply instant tactile press on pointerdown.
 document.addEventListener(
   'pointerdown',

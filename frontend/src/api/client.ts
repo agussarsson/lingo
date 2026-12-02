@@ -7,6 +7,7 @@ import type {
   PathResponse,
   ProfileDto,
   ProfileOptionsResponse,
+  PushStatusResponse,
   ResolvedSentence,
   SavedSessionDto,
   SessionResponse,
@@ -63,7 +64,17 @@ export const api = {
 
   profileOptions: () => request<ProfileOptionsResponse>('GET', '/api/catalog/options'),
   saveProfile: (profile: ProfileDto) => request<ProfileDto>('PUT', '/api/profile', profile),
+  updateTimeZone: (timeZoneId: string) =>
+    request<{ timeZoneId: string }>('PUT', '/api/profile/timezone', { timeZoneId }),
   introduction: () => request<{ lines: ResolvedSentence[] }>('GET', '/api/profile/introduction'),
+
+  pushStatus: () => request<PushStatusResponse>('GET', '/api/push/status'),
+  pushSubscribe: (payload: { endpoint: string; p256dh: string; auth: string; reminderHours?: number[] }) =>
+    request<{ ok: boolean; reminderHours: number[] }>('POST', '/api/push/subscribe', payload),
+  pushUpdatePreferences: (reminderHours: number[]) =>
+    request<{ ok: boolean; reminderHours: number[] }>('PUT', '/api/push/preferences', { reminderHours }),
+  pushUnsubscribe: () => request<{ ok: boolean }>('DELETE', '/api/push/subscribe'),
+  pushTest: () => request<{ sent: number; removedExpired: number }>('POST', '/api/push/test'),
 
   path: () => request<PathResponse>('GET', '/api/path'),
   words: () => request<{ words: LearnedWordDto[] }>('GET', '/api/words'),

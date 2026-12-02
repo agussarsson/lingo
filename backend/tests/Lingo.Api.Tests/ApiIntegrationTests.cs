@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using Lingo.Application.Abstractions;
 using Lingo.Application.Contracts;
+using Lingo.Domain.Notifications;
 using Lingo.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -14,16 +16,40 @@ namespace Lingo.Api.Tests;
 public sealed class FakeClock : IClock
 {
     public DateOnly Today { get; set; } = new(2026, 11, 29);
+    public int CurrentHour { get; set; } = 20;
+    public DateOnly TodayIn(string? timeZoneId) => Today;
+    public int CurrentHourIn(string? timeZoneId) => CurrentHour;
+}
+
+public sealed class FakePushNotificationService : IPushNotificationService
+{
+    public bool IsConfigured { get; set; } = true;
+    public string? PublicKey { get; set; } = "BFakeVapidPublicKeyForTests1234567890";
+    public List<(string Endpoint, string Title, string Body)> SentMessages { get; } = [];
+
+    public Task<PushDeliveryResult> SendAsync(PushSubscription subscription, string title, string body, string url, CancellationToken ct = default)
+    {
+        SentMessages.Add((subscription.Endpoint, title, body));
+        return Task.FromResult(PushDeliveryResult.Sent);
+    }
 }
 
 public sealed class LingoWebFactory : WebApplicationFactory<Program>
 {
     public FakeClock Clock { get; } = new();
+    public FakePushNotificationService Push { get; } = new();
     private readonly string _dbName = $"lingo_test_{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.ConfigureAppConfiguration((_, cfg) =>
+        {
+            cfg.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jobs:CronSecret"] = "test-cron-secret-123",
+            });
+        });
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<LingoDbContext>>();
@@ -34,6 +60,9 @@ public sealed class LingoWebFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+
+            services.RemoveAll<IPushNotificationService>();
+            services.AddSingleton<IPushNotificationService>(Push);
         });
     }
 }
@@ -266,5 +295,66 @@ public sealed class ApiIntegrationTests
         var hugeSession = await client.PutAsJsonAsync("/api/sessions/b1-l1",
             new SaveSessionRequest("lesson", "Test", false, 0, 10, new string('x', 210_000), "[]"));
         Assert.Equal(HttpStatusCode.BadRequest, hugeSession.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeviceTimeZoneSync_PushReminders_AndDailyGoalSuppression()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        // Register & onboard
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("pushuser", "strongpass123"))).StatusCode);
+        var profile = new ProfileDto(
+            "Arvid", new DateOnly(1995, 4, 12), "male", "sweden", "Stockholm",
+            "programmer", ["reading", "music"], 1);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/profile", profile)).StatusCode);
+
+        // Sync valid device timezone (e.g. traveling to Tokyo), reject invalid
+        var tzOk = await client.PutAsJsonAsync("/api/profile/timezone", new UpdateTimeZoneRequest("Asia/Tokyo"));
+        Assert.Equal(HttpStatusCode.OK, tzOk.StatusCode);
+        var tzBad = await client.PutAsJsonAsync("/api/profile/timezone", new UpdateTimeZoneRequest("Mars/Olympus"));
+        Assert.Equal(HttpStatusCode.BadRequest, tzBad.StatusCode);
+
+        // Subscribe to push & verify default hours [15, 20, 22, 23]
+        var subRes = await client.PostAsJsonAsync("/api/push/subscribe",
+            new PushSubscribeRequest("https://web.push.apple.com/test-sub-1", "p256dh_key_value", "auth_key_value"));
+        Assert.Equal(HttpStatusCode.OK, subRes.StatusCode);
+
+        var status = await client.GetFromJsonAsync<PushStatusResponse>("/api/push/status");
+        Assert.NotNull(status);
+        Assert.True(status!.Subscribed);
+        Assert.Equal([15, 20, 22, 23], status.ReminderHours);
+
+        // Send test notification
+        var testPush = await client.PostAsync("/api/push/test", null);
+        Assert.Equal(HttpStatusCode.OK, testPush.StatusCode);
+        Assert.Single(factory.Push.SentMessages);
+
+        // Cron job rejects missing/wrong secret
+        var unauthJob = await client.PostAsync("/api/jobs/send-reminders", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthJob.StatusCode);
+
+        // Cron job sends at hour 20, then dedupes on repeat call at hour 20
+        factory.Clock.CurrentHour = 20;
+        using var jobReq1 = new HttpRequestMessage(HttpMethod.Post, "/api/jobs/send-reminders");
+        jobReq1.Headers.Add("X-Cron-Secret", "test-cron-secret-123");
+        var run1 = await (await client.SendAsync(jobReq1)).Content.ReadFromJsonAsync<ReminderRunResponse>();
+        Assert.Equal(1, run1!.Sent);
+
+        using var jobReq2 = new HttpRequestMessage(HttpMethod.Post, "/api/jobs/send-reminders");
+        jobReq2.Headers.Add("X-Cron-Secret", "test-cron-secret-123");
+        var run2 = await (await client.SendAsync(jobReq2)).Content.ReadFromJsonAsync<ReminderRunResponse>();
+        Assert.Equal(0, run2!.Sent);
+
+        // Completing today's lesson suppresses the 23:00 reminder
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsJsonAsync("/api/lessons/b1-l1/complete", new CompleteLessonRequest(0.95))).StatusCode);
+        factory.Clock.CurrentHour = 23;
+        using var jobReq3 = new HttpRequestMessage(HttpMethod.Post, "/api/jobs/send-reminders");
+        jobReq3.Headers.Add("X-Cron-Secret", "test-cron-secret-123");
+        var run3 = await (await client.SendAsync(jobReq3)).Content.ReadFromJsonAsync<ReminderRunResponse>();
+        Assert.Equal(0, run3!.Sent);
     }
 }
