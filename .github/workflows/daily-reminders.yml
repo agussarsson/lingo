@@ -2,8 +2,8 @@ name: Daily Study Reminders
 
 on:
   schedule:
-    # Runs once every hour so reminders land at each learner's exact local hour (even when traveling)
-    - cron: '0 * * * *'
+    # Runs off the :00 top-of-hour stampede so GitHub Actions fires reliably every hour
+    - cron: '12 * * * *'
   workflow_dispatch:
 
 jobs:

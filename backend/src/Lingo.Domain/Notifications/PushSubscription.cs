@@ -80,13 +80,25 @@ public sealed class PushSubscription
             .ToList();
     }
 
-    public bool ShouldNotifyAt(DateOnly localDate, int localHour)
+    /// <summary>
+    /// Returns the latest enabled reminder hour &lt;= localHour that has not yet been notified today,
+    /// so slightly delayed cron triggers still deliver the missed reminder cleanly without duplicating.
+    /// </summary>
+    public int? PendingReminderHour(DateOnly localDate, int localHour)
     {
-        if (LastNotifiedDate == localDate && LastNotifiedHour == localHour)
-            return false;
+        var dueHours = ParsedReminderHours().Where(h => h <= localHour).ToList();
+        if (dueHours.Count == 0)
+            return null;
 
-        return ParsedReminderHours().Contains(localHour);
+        var latestDue = dueHours[^1];
+        if (LastNotifiedDate == localDate && LastNotifiedHour >= latestDue)
+            return null;
+
+        return latestDue;
     }
+
+    public bool ShouldNotifyAt(DateOnly localDate, int localHour) =>
+        PendingReminderHour(localDate, localHour) is not null;
 
     public void MarkNotified(DateOnly localDate, int localHour)
     {

@@ -357,4 +357,26 @@ public sealed class ApiIntegrationTests
         var run3 = await (await client.SendAsync(jobReq3)).Content.ReadFromJsonAsync<ReminderRunResponse>();
         Assert.Equal(0, run3!.Sent);
     }
+
+    [Fact]
+    public void VapidAuthentication_SignsAppleAudienceWithBase64UrlKeys()
+    {
+        using var ecdsa = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var p = ecdsa.ExportParameters(true);
+        var pubRaw = new byte[1 + p.Q.X!.Length + p.Q.Y!.Length];
+        pubRaw[0] = 0x04;
+        Buffer.BlockCopy(p.Q.X, 0, pubRaw, 1, p.Q.X.Length);
+        Buffer.BlockCopy(p.Q.Y, 0, pubRaw, 1 + p.Q.X.Length, p.Q.Y.Length);
+
+        static string ToB64Url(byte[] bytes) =>
+            Convert.ToBase64String(bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+        var auth = new Lib.Net.Http.WebPush.Authentication.VapidAuthentication(ToB64Url(pubRaw), ToB64Url(p.D!))
+        {
+            Subject = "https://github.com/agussarsson/lingo",
+        };
+        var header = auth.GetVapidSchemeAuthenticationHeaderValueParameter("https://web.push.apple.com");
+        Assert.Contains("t=", header);
+        Assert.Contains("k=", header);
+    }
 }
