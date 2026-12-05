@@ -20,9 +20,25 @@ public sealed class WebPushNotificationService(
     private string? PrivateKey =>
         Normalize(configuration["WebPush:PrivateKey"] ?? Environment.GetEnvironmentVariable("VAPID_PRIVATE_KEY"));
 
-    private string Subject =>
-        Normalize(configuration["WebPush:Subject"] ?? Environment.GetEnvironmentVariable("VAPID_SUBJECT"))
-        ?? "mailto:lingo@localhost";
+    /// <summary>
+    /// Apple APNs (web.push.apple.com) strictly rejects localhost subjects (403 BadJwtToken).
+    /// Prefer explicit VAPID_SUBJECT, then mailto:{ALERT_EMAIL_TO}, then a valid HTTPS project URL.
+    /// </summary>
+    private string Subject
+    {
+        get
+        {
+            var explicitSub = Normalize(configuration["WebPush:Subject"] ?? Environment.GetEnvironmentVariable("VAPID_SUBJECT"));
+            if (explicitSub is not null && !explicitSub.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                return explicitSub;
+
+            var alertEmail = Normalize(configuration["SecurityAlerts:AlertEmailTo"] ?? Environment.GetEnvironmentVariable("ALERT_EMAIL_TO"));
+            if (alertEmail is not null && alertEmail.Contains('@') && !alertEmail.EndsWith("@localhost", StringComparison.OrdinalIgnoreCase))
+                return $"mailto:{alertEmail}";
+
+            return "https://github.com/agussarsson/lingo";
+        }
+    }
 
     public bool IsConfigured => !string.IsNullOrEmpty(PublicKey) && !string.IsNullOrEmpty(PrivateKey);
 
@@ -74,6 +90,11 @@ public sealed class WebPushNotificationService(
         {
             logger.LogInformation("Removing expired push subscription ({Status}) for user {UserId}", ex.StatusCode, subscription.UserId);
             return PushDeliveryResult.Expired;
+        }
+        catch (PushServiceClientException ex)
+        {
+            logger.LogWarning(ex, "Web Push rejected ({Status}) for user {UserId}: {Body}", ex.StatusCode, subscription.UserId, ex.Message);
+            return PushDeliveryResult.Failed;
         }
         catch (Exception ex)
         {

@@ -711,13 +711,14 @@ api.MapPost("/jobs/send-reminders", async (
 
         foreach (var sub in group)
         {
-            if (!sub.ShouldNotifyAt(today, localHour))
+            var dueHour = sub.PendingReminderHour(today, localHour);
+            if (dueHour is null)
                 continue;
 
             var outcome = await push.SendAsync(sub, title, body, url, ct);
             if (outcome == PushDeliveryResult.Sent)
             {
-                sub.MarkNotified(today, localHour);
+                sub.MarkNotified(today, dueHour.Value);
                 sent++;
             }
             else if (outcome == PushDeliveryResult.Expired)
