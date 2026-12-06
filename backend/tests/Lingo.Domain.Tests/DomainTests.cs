@@ -305,8 +305,15 @@ public sealed class DomainTests
         Assert.Contains(l1Test, s => s.Phase == "test" && s.Type == "mcMeaning");
 
         // Listening-only & tone-optional typed pinyin steps are mixed into practice
-        var l3Full = LessonSessionGenerator.BuildLessonSteps(2, profile, rng: new Random(2));
+        var l3Full = LessonSessionGenerator.BuildLessonSteps(CurriculumCatalog.FindLessonIndex("b1-l3"), profile, rng: new Random(2));
         Assert.Contains(l3Full, s => s.Phase == "practice" && s.Type == "listenMeaning");
         Assert.Contains(l3Full, s => s.Phase == "practice" && s.Type == "typePinyin");
+
+        // All 11 blocks include Deep-dive (Practice) lessons with brisk tests (<= 5 graded test steps)
+        Assert.All(CurriculumCatalog.Blocks, b => Assert.Contains(b.Lessons, l => l.Kind == LessonKind.Practice));
+        var practiceSteps = LessonSessionGenerator.BuildLessonSteps(CurriculumCatalog.FindLessonIndex("b1-l2p"), profile, rng: new Random(4));
+        Assert.Contains(practiceSteps, s => s.Type == "match");
+        Assert.Contains(practiceSteps, s => s.Type == "build");
+        Assert.InRange(practiceSteps.Count(s => s.Phase == "test" && s.Graded), 3, 5);
     }
 }

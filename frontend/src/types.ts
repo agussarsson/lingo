@@ -199,7 +199,7 @@ export interface LessonTip {
 export interface CheatSheetResponse {
   lessonId: string;
   title: string;
-  kind: 'words' | 'phrases' | 'review';
+  kind: 'words' | 'phrases' | 'practice' | 'review';
   isCompleted: boolean;
   words: ResolvedItem[];
   sentences: ResolvedSentence[];

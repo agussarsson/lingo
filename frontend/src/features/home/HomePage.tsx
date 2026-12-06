@@ -36,6 +36,7 @@ import { TopBar } from '../../components/Ui';
 const KIND_LABEL: Record<string, string> = {
   words: 'Words',
   phrases: 'Phrases',
+  practice: 'Deep dive',
   review: 'Block review',
 };
 
