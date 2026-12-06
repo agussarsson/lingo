@@ -215,6 +215,52 @@ public static class LessonSessionGenerator
             foreach (var s in sentences)
                 testPool.Add(BuildSentence("test", s, pool, rng));
         }
+        else if (lesson.Kind == LessonKind.Practice)
+        {
+            var quizRev = Shuffle(reviewItems.Where(i => !i.NoQuiz).ToList(), rng);
+            if (!testOnly)
+            {
+                Add(Intro("practice", "⚡", "Quick recall & sentences",
+                    "Warm up the words, then dive into fresh sentences."));
+                Add(MatchPairs("practice", Shuffle(reviewItems, rng)));
+                if (quizRev.Count > 0)
+                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng));
+                if (quizRev.Count > 1 && lessonIndex >= 1)
+                    Add(TypePinyin("practice", quizRev[1]));
+                if (quizRev.Count > 2)
+                    Add(McPinyin("practice", quizRev[2], pool, profile, rng));
+
+                if (lesson.Tips is { Count: > 0 })
+                {
+                    foreach (var tip in lesson.Tips)
+                        Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
+                }
+                foreach (var s in sentences)
+                {
+                    Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
+                    Add(BuildSentence("practice", s, pool, rng));
+                }
+                foreach (var s in Shuffle(sentences, rng).Take(2))
+                    Add(McSentence("practice", s, sentences.Where(o => o.Id != s.Id).ToList(), rng));
+                if (lesson.Dialogues is { Count: > 0 })
+                {
+                    foreach (var d in lesson.Dialogues)
+                        Add(BuildDialogue("practice", d, pool, profile, rng));
+                }
+            }
+
+            // Brisk 4–5 question test: build up to 3 sentences + 1 sentence recognition + 1 word recall
+            foreach (var s in Shuffle(sentences, rng).Take(3))
+                testPool.Add(BuildSentence("test", s, pool, rng));
+            var testSent = Shuffle(sentences, rng).FirstOrDefault();
+            if (testSent is not null)
+            {
+                var ex = McSentence("test", testSent, sentences.Where(o => o.Id != testSent.Id).ToList(), rng);
+                if (ex is not null) testPool.Add(ex);
+            }
+            if (quizRev.Count > 0)
+                testPool.Add(McPinyin("test", quizRev[0], pool, profile, rng));
+        }
         else
         {
             if (!testOnly)
