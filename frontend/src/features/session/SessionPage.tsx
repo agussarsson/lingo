@@ -909,6 +909,7 @@ function TypePinyinStep({
   onNext: () => void;
 }) {
   const item = step.item!;
+  const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [checked, setChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
@@ -917,6 +918,7 @@ function TypePinyinStep({
 
   function check() {
     if (checked || !trimmed) return;
+    inputRef.current?.blur();
     const ok = normalizeTypedPinyin(trimmed) === normalizeTypedPinyin(step.answer ?? item.pinyin);
     setIsCorrect(ok);
     setChecked(true);
@@ -936,28 +938,29 @@ function TypePinyinStep({
           &ldquo;{item.english}&rdquo;
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (checked) onNext();
-            else check();
-          }}
-          className="space-y-2 pt-2"
-        >
+        <div className="space-y-2 pt-2">
           <input
+            ref={inputRef}
             type="text"
             value={value}
             disabled={checked}
             autoFocus
+            enterKeyHint="done"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
             placeholder="Type pinyin (tones optional)..."
             onChange={(e) => setValue(e.target.value)}
-            className="input-field w-full text-lg font-semibold py-3.5"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                inputRef.current?.blur();
+              }
+            }}
+            className="input-field w-full text-lg font-semibold px-4 py-3.5"
           />
           <p className="text-xs text-muted">Tone marks are optional — e.g. &ldquo;ni hao&rdquo;</p>
-        </form>
+        </div>
       </main>
 
       {!checked ? (
