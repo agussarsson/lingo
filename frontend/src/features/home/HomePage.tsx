@@ -269,9 +269,13 @@ export function HomePage() {
                   const current = lesson.status === 'current';
                   const done = lesson.status === 'done';
                   const paused = lesson.hasPausedSession && !locked;
+                  const partsDone = lesson.partsCompleted ?? (done ? 1 : 0);
+                  const totalParts = lesson.totalParts ?? 1;
 
                   const subtitle = paused
                     ? `In progress · step ${(lesson.pausedStep ?? 0) + 1} of ${lesson.pausedTotal ?? '?'}`
+                    : current && totalParts > 1
+                    ? `${KIND_LABEL[lesson.kind]} · part ${Math.min(partsDone + 1, totalParts)} of ${totalParts}`
                     : KIND_LABEL[lesson.kind];
 
                   const openLesson = () => {
@@ -328,7 +332,26 @@ export function HomePage() {
                           <span className="flex-1 min-w-0">
                             <span className="block font-semibold truncate">{lesson.title}</span>
                             <span className="block text-xs text-muted truncate">{subtitle}</span>
+                            {current && totalParts > 1 && (
+                              <span className="mt-1.5 flex items-center gap-1" aria-label={`Part ${partsDone} of ${totalParts} completed`}>
+                                {Array.from({ length: totalParts }).map((_, pIdx) => (
+                                  <span
+                                    key={pIdx}
+                                    style={{
+                                      backgroundColor: pIdx < partsDone ? 'var(--jade)' : 'var(--border)',
+                                    }}
+                                    className="h-1.5 flex-1 max-w-[36px] rounded-full transition-colors"
+                                  />
+                                ))}
+                              </span>
+                            )}
                           </span>
+
+                          {current && totalParts > 1 && (
+                            <span className="text-xs font-bold text-accent tabular-nums flex-none">
+                              {partsDone}/{totalParts}
+                            </span>
+                          )}
 
                           {done && lesson.bestScore != null && (
                             <span className="text-xs font-bold text-jade tabular-nums flex-none">

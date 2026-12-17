@@ -77,7 +77,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         var today = clock.TodayIn(profile.TimeZoneId);
 
         var completionMap = progress.Completions.ToDictionary(c => c.LessonId);
-        var nextLesson = CurriculumCatalog.Lessons.FirstOrDefault(l => !completionMap.ContainsKey(l.Id));
+        var nextLesson = CurriculumCatalog.Lessons.FirstOrDefault(l => !progress.IsLessonCompleted(l.Id));
 
         var blocks = CurriculumCatalog.Blocks.Select(block =>
         {
@@ -89,12 +89,15 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
 
             var nodes = block.Lessons.Select(l =>
             {
-                var done = completionMap.TryGetValue(l.Id, out var comp);
+                var done = progress.IsLessonCompleted(l.Id);
+                var partsDone = progress.PartsCompletedFor(l.Id);
+                completionMap.TryGetValue(l.Id, out var comp);
                 var status = done ? "done" : nextLesson?.Id == l.Id ? "current" : "locked";
                 var paused = activeSessions.TryGetValue(l.Id, out var sess);
                 return new LessonNodeDto(
                     l.Id, l.Title, l.Kind.ToString().ToLowerInvariant(), status, comp?.BestScore,
-                    paused, paused ? sess!.CurrentIndex : null, paused ? sess!.TotalSteps : null);
+                    paused, paused ? sess!.CurrentIndex : null, paused ? sess!.TotalSteps : null,
+                    partsDone, l.TotalParts);
             }).ToList();
 
             var doneCount = nodes.Count(n => n.Status == "done");
@@ -110,7 +113,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             DueReviewCount: progress.DueReviewItems(today).Count,
             ReviewRequired: progress.IsReviewRequired(today),
             ReviewedToday: progress.LastReviewDate == today,
-            Block1Complete: completionMap.ContainsKey("b1-l11"),
+            Block1Complete: progress.IsLessonCompleted("b1-l11"),
             WeakWordCount: progress.DueWeakWordItems(today).Count,
             HasPausedReview: activeSessions.ContainsKey("__review__"),
             NextLessonId: nextLesson?.Id,
@@ -131,10 +134,12 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         progress.EnsureCanStartLesson(lessonId, today);
 
         var lesson = CurriculumCatalog.Lessons[idx];
+        var partsDone = progress.PartsCompletedFor(lessonId);
+        var part = partsDone < lesson.TotalParts ? partsDone + 1 : lesson.TotalParts;
         var dueWeakKeys = progress.DueWeakWordItems(today).Select(r => r.ItemKey).ToList();
         var refreshKeys = progress.OlderRefreshWordItems().Select(r => r.ItemKey).ToList();
-        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys);
-        return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps);
+        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys, part: part);
+        return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps, part, lesson.TotalParts);
     }
 
     public async Task<CompleteLessonResponse> CompleteLessonAsync(
@@ -165,7 +170,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
         return new CompleteLessonResponse(
             outcome.Passed, outcome.Score, outcome.XpEarned, outcome.FirstTime,
-            lesson.IsIntroSummary, content.NewItems);
+            lesson.IsIntroSummary, content.NewItems, outcome.PartsCompleted, outcome.TotalParts);
     }
 
     public async Task<SessionResponse> StartDailyReviewAsync(Guid userId, CancellationToken ct = default)
@@ -268,7 +273,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
 
         foreach (var lesson in CurriculumCatalog.Lessons)
         {
-            if (!progress.IsLessonCompleted(lesson.Id)) continue;
+            if (progress.PartsCompletedFor(lesson.Id) == 0) continue;
             var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
             foreach (var item in content.NewItems)
             {
@@ -302,7 +307,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             .ToList();
 
         return new StatsResponse(
-            LessonsCompleted: progress.Completions.Count,
+            LessonsCompleted: CurriculumCatalog.Lessons.Count(l => progress.IsLessonCompleted(l.Id)),
             TotalLessons: CurriculumCatalog.Lessons.Count,
             WordsLearned: wordReviews.Count,
             WordsMastered: wordReviews.Count(r => r.LeitnerBox >= 4 && r.WeakLevel == 0),

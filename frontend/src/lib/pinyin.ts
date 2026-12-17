@@ -36,12 +36,20 @@ const STRIP_MAP: Record<string, string> = {
   v: 'u',
 };
 
-/** Normalizes typed pinyin so tones, case, apostrophes and extra spaces are optional (e.g. "ni hao" === "nǐ hǎo"). */
+/** Normalizes typed pinyin so tones, case, apostrophes and punctuation are optional (e.g. "ni hao" === "nǐ hǎo"). */
 export function normalizeTypedPinyin(input: string): string {
   return [...input.toLowerCase()]
     .map((ch) => STRIP_MAP[ch] ?? ch)
     .join('')
-    .replace(/['’\-.,!?]/g, '')
+    .replace(/['’\-.,!?，。！？]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Matches typed pinyin ignoring tones, punctuation, and minor spacing differences (e.g. "xie xie" === "xièxie"). */
+export function isTypedPinyinMatch(userInput: string, expected: string): boolean {
+  const a = normalizeTypedPinyin(userInput);
+  const b = normalizeTypedPinyin(expected);
+  if (!a || !b) return false;
+  return a === b || a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
 }

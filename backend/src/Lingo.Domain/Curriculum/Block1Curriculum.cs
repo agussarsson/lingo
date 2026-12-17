@@ -48,7 +48,10 @@ public sealed record LessonDefinition(
     IReadOnlyList<SentenceTemplate> Sentences,
     bool IsIntroSummary = false,
     IReadOnlyList<DialogueTemplate>? Dialogues = null,
-    IReadOnlyList<LessonTip>? Tips = null);
+    IReadOnlyList<LessonTip>? Tips = null)
+{
+    public int TotalParts => Kind is LessonKind.Words or LessonKind.Phrases ? 3 : 2;
+}
 
 public sealed record BlockDefinition(
     string Id,

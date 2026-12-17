@@ -106,10 +106,12 @@ public static class LessonSessionGenerator
         bool testOnly = false,
         IReadOnlyList<string>? dueWeakWordKeys = null,
         IReadOnlyList<string>? refreshWordKeys = null,
-        Random? rng = null)
+        Random? rng = null,
+        int part = 1)
     {
         rng ??= Random.Shared;
         var lesson = CurriculumCatalog.Lessons[lessonIndex];
+        part = Math.Clamp(part, 1, lesson.TotalParts);
         var (newItems, reviewItems, sentences) = ResolveLessonContent(lesson, profile);
         var pool = KnownPool(lessonIndex, profile);
         var quizNew = newItems.Where(i => !i.NoQuiz).ToList();
@@ -156,6 +158,114 @@ public static class LessonSessionGenerator
                         : McPinyin("warmup", w, pool, profile, rng));
                 }
             }
+        }
+
+        // Part 2 (Drill) and Mastery Part (Part 3 on 3-part pods, Part 2 on 2-part pods):
+        // skip the new-word intro wall and focus heavily on sentence repetition, Pinyin -> English & typed pinyin!
+        if (part >= 2)
+        {
+            var isMastery = part >= lesson.TotalParts;
+            var topicWords = Shuffle(
+                newItems.Concat(reviewItems).Where(i => !i.NoQuiz).DistinctBy(i => i.Id).ToList(),
+                rng);
+            var sentenceDistractors = sentences.Count >= 3
+                ? sentences
+                : KnownSentencesPool(lessonIndex, profile);
+            var shortSentences = Shuffle(sentences.Where(s => s.Words.Count is >= 2 and <= 5).ToList(), rng);
+            var testPoolPart = new List<SessionStep>();
+
+            if (!testOnly)
+            {
+                if (isMastery)
+                {
+                    Add(Intro("practice", "🔥", $"Part {part} of {lesson.TotalParts} · Mastery",
+                        "Active recall: type pinyin, translate Mandarin to English, and nail the sentences."));
+
+                    // Heavy active recall on topic words: typed pinyin + Pinyin->English + listening
+                    foreach (var w in topicWords.Take(3))
+                        Add(TypePinyin("practice", w));
+                    foreach (var w in Shuffle(topicWords, rng).Take(2))
+                        Add(McMeaning("practice", w, pool, profile, rng));
+                    if (topicWords.Count > 0)
+                        Add(ListenMeaning("practice", topicWords[rng.Next(topicWords.Count)], pool, profile, rng));
+
+                    // Sentences: typed pinyin on up to 2 short sentences + build + Pinyin->English
+                    var typedIds = shortSentences.Take(2).Select(s => s.Id).ToHashSet();
+                    foreach (var s in shortSentences.Take(2))
+                        Add(TypePinyinSentence("practice", s));
+                    foreach (var s in Shuffle(sentences.Where(s => !typedIds.Contains(s.Id)), rng).Take(3))
+                        Add(BuildSentence("practice", s, pool, rng));
+                    foreach (var s in Shuffle(sentences, rng).Take(3))
+                        Add(McSentence("practice", s, sentenceDistractors.Where(o => o.Id != s.Id).ToList(), rng));
+
+                    if (lesson.Dialogues is { Count: > 0 })
+                    {
+                        foreach (var d in lesson.Dialogues)
+                            Add(BuildDialogue("practice", d, pool, profile, rng));
+                    }
+                }
+                else
+                {
+                    Add(Intro("practice", "⚡", $"Part {part} of {lesson.TotalParts} · Drill",
+                        "Translate Mandarin to English, type pinyin, and drill the sentences."));
+
+                    foreach (var w in topicWords.Take(3))
+                        Add(McMeaning("practice", w, pool, profile, rng));
+                    foreach (var w in Shuffle(topicWords, rng).Take(2))
+                        Add(TypePinyin("practice", w));
+                    if (topicWords.Count > 0)
+                        Add(ListenMeaning("practice", topicWords[0], pool, profile, rng));
+
+                    foreach (var s in Shuffle(sentences, rng).Take(4))
+                        Add(BuildSentence("practice", s, pool, rng));
+                    foreach (var s in Shuffle(sentences, rng).Take(3))
+                        Add(McSentence("practice", s, sentenceDistractors.Where(o => o.Id != s.Id).ToList(), rng));
+                    if (shortSentences.Count > 0)
+                        Add(TypePinyinSentence("practice", shortSentences[0]));
+                }
+            }
+
+            // Focused test for Part 2 & Mastery Part: typed pinyin + Pinyin->English + sentence recall
+            var testWords = Shuffle(topicWords, rng);
+            if (isMastery)
+            {
+                foreach (var w in testWords.Take(2))
+                    testPoolPart.Add(TypePinyin("test", w));
+                if (shortSentences.Count > 0)
+                    testPoolPart.Add(TypePinyinSentence("test", shortSentences[0]));
+                if (testWords.Count > 2)
+                    testPoolPart.Add(McMeaning("test", testWords[2], pool, profile, rng));
+                foreach (var s in Shuffle(sentences, rng).Take(2))
+                {
+                    var mc = McSentence("test", s, sentenceDistractors.Where(o => o.Id != s.Id).ToList(), rng);
+                    testPoolPart.Add(mc ?? BuildSentence("test", s, pool, rng));
+                }
+            }
+            else
+            {
+                foreach (var w in testWords.Take(2))
+                    testPoolPart.Add(McMeaning("test", w, pool, profile, rng));
+                if (testWords.Count > 2)
+                    testPoolPart.Add(TypePinyin("test", testWords[2]));
+                foreach (var s in Shuffle(sentences, rng).Take(2))
+                    testPoolPart.Add(BuildSentence("test", s, pool, rng));
+                var mcTarget = Shuffle(sentences, rng).FirstOrDefault();
+                if (mcTarget is not null)
+                {
+                    var mc = McSentence("test", mcTarget, sentenceDistractors.Where(o => o.Id != mcTarget.Id).ToList(), rng);
+                    if (mc is not null) testPoolPart.Add(mc);
+                }
+            }
+
+            var partTestSteps = Shuffle(testPoolPart, rng);
+            if (partTestSteps.Count > 0)
+            {
+                Add(Intro("test", "📝", isMastery ? "Mastery test" : $"Part {part} test",
+                    $"Score at least {(int)(LearnerProgress.PassThreshold * 100)}% to pass. No second chances in the test — take your time!"));
+                steps.AddRange(partTestSteps);
+            }
+
+            return steps;
         }
 
         if (!testOnly && newItems.Count > 0)
@@ -326,7 +436,7 @@ public static class LessonSessionGenerator
         var lastCompleted = -1;
         for (var i = 0; i < CurriculumCatalog.Lessons.Count; i++)
         {
-            if (progress.IsLessonCompleted(CurriculumCatalog.Lessons[i].Id))
+            if (progress.PartsCompletedFor(CurriculumCatalog.Lessons[i].Id) > 0)
                 lastCompleted = i;
         }
         var pool = KnownPool(Math.Max(lastCompleted, 0), profile);
@@ -488,6 +598,25 @@ public static class LessonSessionGenerator
         return new("dialogue", phase, false,
             Dialogue: new DialogueData(template.Id, template.PartnerName, template.PartnerEmoji, template.Title, turns));
     }
+
+    private static List<ResolvedSentence> KnownSentencesPool(int upToIndex, LearnerProfile profile)
+    {
+        var list = new List<ResolvedSentence>();
+        var seen = new HashSet<string>();
+        for (var i = 0; i <= upToIndex && i < CurriculumCatalog.Lessons.Count; i++)
+        {
+            foreach (var tpl in CurriculumCatalog.Lessons[i].Sentences)
+            {
+                var resolved = PersonalizationService.ResolveSentence(tpl, profile);
+                if (resolved is not null && seen.Add(resolved.English))
+                    list.Add(resolved);
+            }
+        }
+        return list;
+    }
+
+    private static SessionStep TypePinyinSentence(string phase, ResolvedSentence sentence) =>
+        new("typePinyinSentence", phase, true, SrsKey: SentenceKey(sentence), Sentence: sentence, Answer: sentence.Text);
 
     private static SessionStep? McSentence(string phase, ResolvedSentence sentence, IReadOnlyList<ResolvedSentence> others, Random rng)
     {

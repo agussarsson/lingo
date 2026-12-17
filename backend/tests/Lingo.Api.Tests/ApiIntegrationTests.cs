@@ -10,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Portfolio.Application.Abstractions;
+using Portfolio.Infrastructure.Persistence;
 
 namespace Lingo.Api.Tests;
 
@@ -34,11 +36,61 @@ public sealed class FakePushNotificationService : IPushNotificationService
     }
 }
 
+public sealed class FakeMarketDataProvider : IMarketDataProvider
+{
+    public Task<IReadOnlyList<MarketSearchHit>> SearchAsync(string query, CancellationToken ct = default)
+    {
+        var q = query.Trim().ToUpperInvariant();
+        if (q is "SE0015811963" || q.Contains("INVESTOR"))
+            return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("INVE-B.ST", "Investor B", "Stock", "SEK", "Stockholm")]);
+        if (q is "US67066G1040" || q.Contains("NVDA") || q.Contains("NVIDIA"))
+            return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("NVDA", "NVIDIA Corp", "Stock", "USD", "NASDAQ")]);
+        return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("IWDA.AS", "iShares Core MSCI World UCITS ETF", "Etf", "EUR", "Amsterdam")]);
+    }
+
+    public Task<IReadOnlyList<MarketPriceBar>> FetchDailyPricesAsync(string ticker, DateOnly fromDate, CancellationToken ct = default)
+    {
+        var t = ticker.Trim().ToUpperInvariant();
+        var price = t switch
+        {
+            "INVE-B.ST" => 320m,
+            "NVDA" => 150m,
+            "IWDA.AS" => 100m,
+            "BTC-USD" => 95000m,
+            _ => 100m,
+        };
+        var d1 = new DateOnly(2026, 11, 27);
+        var d2 = new DateOnly(2026, 11, 28);
+        return Task.FromResult<IReadOnlyList<MarketPriceBar>>([
+            new(d1, price * 0.98m, price * 0.98m),
+            new(d2, price, price),
+        ]);
+    }
+
+    public Task<IReadOnlyList<MarketFxBar>> FetchFxRatesAsync(string fromCurrency, string toCurrency, DateOnly fromDate, CancellationToken ct = default)
+    {
+        var pair = $"{fromCurrency.ToUpperInvariant()}{toCurrency.ToUpperInvariant()}";
+        var rate = pair switch
+        {
+            "USDSEK" => 10.50m,
+            "EURSEK" => 11.40m,
+            "SEKUSD" => 0.095m,
+            _ => 1.00m,
+        };
+        return Task.FromResult<IReadOnlyList<MarketFxBar>>([
+            new(new DateOnly(2026, 11, 28), rate),
+        ]);
+    }
+}
+
 public sealed class LingoWebFactory : WebApplicationFactory<Program>
 {
     public FakeClock Clock { get; } = new();
     public FakePushNotificationService Push { get; } = new();
+    public FakeMarketDataProvider MarketData { get; } = new();
+    public string? PortfolioAllowedUsers { get; set; }
     private readonly string _dbName = $"lingo_test_{Guid.NewGuid()}";
+    private readonly string _portfolioDbName = $"portfolio_test_{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -48,21 +100,28 @@ public sealed class LingoWebFactory : WebApplicationFactory<Program>
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Jobs:CronSecret"] = "test-cron-secret-123",
+                ["Security:PortfolioAllowedUsers"] = PortfolioAllowedUsers,
             });
         });
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<LingoDbContext>>();
             services.RemoveAll<LingoDbContext>();
+            services.RemoveAll<DbContextOptions<PortfolioDbContext>>();
+            services.RemoveAll<PortfolioDbContext>();
             var efConfig = services.Where(d => d.ServiceType.FullName?.Contains("IDbContextOptionsConfiguration") == true).ToList();
             foreach (var d in efConfig) services.Remove(d);
             services.AddDbContext<LingoDbContext>(opt => opt.UseInMemoryDatabase(_dbName));
+            services.AddDbContext<PortfolioDbContext>(opt => opt.UseInMemoryDatabase(_portfolioDbName));
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
 
             services.RemoveAll<IPushNotificationService>();
             services.AddSingleton<IPushNotificationService>(Push);
+
+            services.RemoveAll<IMarketDataProvider>();
+            services.AddSingleton<IMarketDataProvider>(MarketData);
         });
     }
 }
@@ -143,14 +202,23 @@ public sealed class ApiIntegrationTests
         var saved = await client.GetFromJsonAsync<SavedSessionDto>("/api/sessions/b1-l1");
         Assert.Equal(3, saved!.CurrentIndex);
 
-        // Complete Lesson 1 with a meaning miss on w:xiexie -> clears active session & flags weak word
+        // Complete Lesson 1 Part 1 with a meaning miss on w:xiexie -> clears active session, flags weak word & advances to 1/3
         var compRes = await client.PostAsJsonAsync("/api/lessons/b1-l1/complete",
             new CompleteLessonRequest(0.95, MeaningMissedKeys: ["w:xiexie"]));
         Assert.Equal(HttpStatusCode.OK, compRes.StatusCode);
         var comp = await compRes.Content.ReadFromJsonAsync<CompleteLessonResponse>();
         Assert.True(comp!.Passed);
         Assert.True(comp.XpEarned > 0);
+        Assert.Equal(1, comp.PartsCompleted);
+        Assert.Equal(3, comp.TotalParts);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/sessions/b1-l1")).StatusCode);
+
+        // Lesson 2 stays locked until Parts 2 & 3 finish the pod
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync("/api/lessons/b1-l2/session")).StatusCode);
+        var part2Sess = await client.GetFromJsonAsync<SessionResponse>("/api/lessons/b1-l1/session");
+        Assert.Equal(2, part2Sess!.Part);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/lessons/b1-l1/complete", new CompleteLessonRequest(0.95))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/lessons/b1-l1/complete", new CompleteLessonRequest(1.0))).StatusCode);
 
         // Learned words dictionary & stats reflect completed Lesson 1
         var words = await client.GetFromJsonAsync<WordsResponse>("/api/words");

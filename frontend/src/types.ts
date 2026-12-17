@@ -39,12 +39,14 @@ export interface ProfileOptionsResponse {
 export interface LessonNode {
   id: string;
   title: string;
-  kind: 'words' | 'phrases' | 'review';
+  kind: 'words' | 'phrases' | 'practice' | 'review';
   status: 'done' | 'current' | 'locked';
   bestScore: number | null;
   hasPausedSession: boolean;
   pausedStep: number | null;
   pausedTotal: number | null;
+  partsCompleted?: number;
+  totalParts?: number;
 }
 
 export interface BlockDto {
@@ -138,7 +140,7 @@ export interface DialogueData {
 }
 
 export interface SessionStep {
-  type: 'intro' | 'tip' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
+  type: 'intro' | 'tip' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'typePinyinSentence' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
   phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
   graded: boolean;
   srsKey?: string | null;
@@ -173,6 +175,8 @@ export interface SessionResponse {
   lessonId: string | null;
   isIntroSummary: boolean;
   steps: SessionStep[];
+  part?: number;
+  totalParts?: number;
 }
 
 export interface CompleteLessonResponse {
@@ -182,6 +186,8 @@ export interface CompleteLessonResponse {
   firstTime: boolean;
   isIntroSummary: boolean;
   newWords: ResolvedItem[];
+  partsCompleted?: number;
+  totalParts?: number;
 }
 
 export interface CompleteReviewResponse {

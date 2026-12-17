@@ -39,7 +39,9 @@ public sealed record LessonNodeDto(
     double? BestScore,
     bool HasPausedSession = false,
     int? PausedStep = null,
-    int? PausedTotal = null);
+    int? PausedTotal = null,
+    int PartsCompleted = 0,
+    int TotalParts = 1);
 
 public sealed record BlockDto(
     string Id,
@@ -73,7 +75,9 @@ public sealed record SessionResponse(
     string Mode, // "lesson" | "review"
     string? LessonId,
     bool IsIntroSummary,
-    IReadOnlyList<SessionStep> Steps);
+    IReadOnlyList<SessionStep> Steps,
+    int Part = 1,
+    int TotalParts = 1);
 
 public sealed record SaveSessionRequest(
     string Mode,
@@ -105,7 +109,9 @@ public sealed record CompleteLessonResponse(
     int XpEarned,
     bool FirstTime,
     bool IsIntroSummary,
-    IReadOnlyList<ResolvedItem> NewWords);
+    IReadOnlyList<ResolvedItem> NewWords,
+    int PartsCompleted = 1,
+    int TotalParts = 1);
 
 public sealed record ReviewAnswerDto(string SrsKey, bool Correct, bool IsToneOnly = false);
 public sealed record CompleteReviewRequest(

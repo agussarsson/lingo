@@ -13,7 +13,7 @@ import type {
   SessionStep,
 } from '../../types';
 import { PersonalBadge, SpeakerButton } from '../../components/Ui';
-import { getToneNumbers, normalizeTypedPinyin, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
+import { getToneNumbers, isTypedPinyinMatch, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
 import { playAudio, stopAudio } from '../../lib/speech';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -364,18 +364,47 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
       );
     }
 
+    const partsDone = lessonOutcome.partsCompleted ?? 1;
+    const totalParts = lessonOutcome.totalParts ?? 1;
+    const podMastered = partsDone >= totalParts;
+
     return (
       <div className="max-w-lg mx-auto px-4 py-12 text-center space-y-3 animate-enter-up">
         <div className="card-surface p-8 space-y-3">
-          <div className="text-5xl animate-celebrate">{lessonOutcome.isIntroSummary ? '🏆' : '🎉'}</div>
+          <div className="text-5xl animate-celebrate">
+            {lessonOutcome.isIntroSummary && podMastered ? '🏆' : podMastered ? '🎉' : '⚡'}
+          </div>
           <h2 className="text-2xl font-extrabold">
-            {lessonOutcome.isIntroSummary ? 'Block 1 complete!' : 'Lesson complete!'}
+            {lessonOutcome.isIntroSummary && podMastered
+              ? 'Block 1 complete!'
+              : !podMastered
+              ? `Part ${partsDone} of ${totalParts} complete!`
+              : totalParts > 1
+              ? 'Pod mastered!'
+              : 'Lesson complete!'}
           </h2>
+          {totalParts > 1 && (
+            <div className="flex items-center justify-center gap-1.5 pt-1">
+              {Array.from({ length: totalParts }).map((_, pIdx) => (
+                <span
+                  key={pIdx}
+                  style={{
+                    backgroundColor: pIdx < partsDone ? 'var(--jade)' : 'var(--border)',
+                  }}
+                  className="h-2 w-10 rounded-full"
+                />
+              ))}
+            </div>
+          )}
           <p className="text-muted">Score: {pct}% · +{lessonOutcome.xpEarned} XP</p>
           <p className="text-sm text-muted">
-            {lessonOutcome.firstTime ? 'These words & phrases will show up in your daily reviews.' : 'Great refresh!'}
+            {!podMastered
+              ? `Complete Part ${partsDone + 1} to keep building active recall and unlock the next pod.`
+              : lessonOutcome.firstTime
+              ? 'These words & phrases will show up in your daily reviews.'
+              : 'Great refresh!'}
           </p>
-          {lessonOutcome.newWords.length > 0 && (
+          {lessonOutcome.newWords.length > 0 && partsDone === 1 && (
             <div className="flex flex-wrap justify-center gap-2 pt-3">
               {lessonOutcome.newWords.map((w, i) => (
                 <div
@@ -390,7 +419,16 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             </div>
           )}
         </div>
-        {lessonOutcome.isIntroSummary && (
+        {!podMastered && (
+          <button
+            type="button"
+            onClick={() => load(false, true)}
+            className="btn-primary w-full py-3.5 cursor-pointer"
+          >
+            Start Part {partsDone + 1} of {totalParts}
+          </button>
+        )}
+        {lessonOutcome.isIntroSummary && podMastered && (
           <button type="button" onClick={() => navigate('/intro')} className="btn-primary w-full py-3.5 cursor-pointer">
             Hear your self-introduction
           </button>
@@ -408,9 +446,9 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
         <button
           type="button"
           onClick={() => navigate('/')}
-          className={`w-full py-3.5 cursor-pointer ${lessonOutcome.isIntroSummary ? 'btn-secondary' : 'btn-primary'}`}
+          className={`w-full py-3.5 cursor-pointer ${!podMastered || (lessonOutcome.isIntroSummary && podMastered) ? 'btn-secondary' : 'btn-primary'}`}
         >
-          Continue
+          {!podMastered ? 'Back to path' : 'Continue'}
         </button>
       </div>
     );
@@ -482,7 +520,14 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
         </span>
       </header>
       <div className="px-4 pt-2 pb-1 flex items-center justify-between gap-2">
-        <span className="text-base font-bold tracking-tight truncate">{session?.title}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-base font-bold tracking-tight truncate">{session?.title}</span>
+          {session?.totalParts && session.totalParts > 1 && (
+            <span className="badge-muted text-[11px] font-bold px-2 py-0.5 rounded-md tabular-nums flex-none">
+              Part {session.part ?? 1}/{session.totalParts}
+            </span>
+          )}
+        </div>
         {combo >= 3 && (
           <span
             key={combo}
@@ -646,7 +691,7 @@ function StepRenderer({
     return <ListenStep step={step} onAnswer={onAnswer} onNext={onNext} />;
   }
 
-  if (step.type === 'typePinyin' && step.item) {
+  if ((step.type === 'typePinyin' && step.item) || (step.type === 'typePinyinSentence' && step.sentence)) {
     return <TypePinyinStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
   }
 
@@ -908,7 +953,12 @@ function TypePinyinStep({
   onAnswer: (ok: boolean) => void;
   onNext: () => void;
 }) {
-  const item = step.item!;
+  const isSentence = step.type === 'typePinyinSentence' && Boolean(step.sentence);
+  const promptEnglish = isSentence ? step.sentence!.english : step.item!.english;
+  const expectedPinyin = step.answer ?? (isSentence ? step.sentence!.text : step.item!.pinyin);
+  const hanzi = isSentence ? step.sentence!.hanzi : step.item!.hanzi;
+  const personal = isSentence ? step.sentence!.personal : step.item!.personal;
+
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [checked, setChecked] = useState(false);
@@ -919,23 +969,23 @@ function TypePinyinStep({
   function check() {
     if (checked || !trimmed) return;
     inputRef.current?.blur();
-    const ok = normalizeTypedPinyin(trimmed) === normalizeTypedPinyin(step.answer ?? item.pinyin);
+    const ok = isTypedPinyinMatch(trimmed, expectedPinyin);
     setIsCorrect(ok);
     setChecked(true);
     onAnswer(ok);
-    playAudio(item.hanzi, true);
+    playAudio(hanzi, true);
   }
 
   return (
     <>
       <main className="flex-1 p-4 space-y-4 animate-enter-up">
         <div className="flex items-center gap-2 font-bold text-sm text-muted">
-          <span>Type in pinyin</span>
-          {item.personal && <PersonalBadge />}
+          <span>{isSentence ? 'Type this sentence in pinyin' : 'Type in pinyin'}</span>
+          {personal && <PersonalBadge />}
         </div>
 
         <div className="text-2xl sm:text-3xl font-bold tracking-tight break-words">
-          &ldquo;{item.english}&rdquo;
+          &ldquo;{promptEnglish}&rdquo;
         </div>
 
         <div className="space-y-2 pt-2">
@@ -949,7 +999,7 @@ function TypePinyinStep({
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="Type pinyin (tones optional)..."
+            placeholder={isSentence ? 'Type pinyin (tones & punctuation optional)...' : 'Type pinyin (tones optional)...'}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -959,7 +1009,9 @@ function TypePinyinStep({
             }}
             className="input-field w-full text-lg font-semibold px-4 py-3.5"
           />
-          <p className="text-xs text-muted">Tone marks are optional — e.g. &ldquo;ni hao&rdquo;</p>
+          <p className="text-xs text-muted">
+            {isSentence ? 'Tones & punctuation are optional — e.g. "wo hen hao"' : 'Tone marks are optional — e.g. "ni hao"'}
+          </p>
         </div>
       </main>
 
@@ -969,7 +1021,7 @@ function TypePinyinStep({
         <FeedbackFooter
           ok={isCorrect}
           title={isCorrect ? 'Correct!' : 'Not quite'}
-          detail={`${item.pinyin} = ${item.english}`}
+          detail={isSentence ? `${step.sentence!.text} — ${promptEnglish}` : `${step.item!.pinyin} = ${promptEnglish}`}
           onNext={onNext}
         />
       )}
