@@ -8,23 +8,26 @@ public sealed class LessonCompletion
     public Guid UserId { get; private set; }
     public string LessonId { get; private set; } = string.Empty;
     public double BestScore { get; private set; }
+    public int PartsCompleted { get; private set; }
     public DateOnly FirstCompletedOn { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
     private LessonCompletion() { }
 
-    public LessonCompletion(Guid userId, string lessonId, double score, DateOnly today)
+    public LessonCompletion(Guid userId, string lessonId, double score, DateOnly today, int partsCompleted = 1)
     {
         UserId = userId;
         LessonId = lessonId;
         BestScore = score;
+        PartsCompleted = Math.Max(1, partsCompleted);
         FirstCompletedOn = today;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    public void RecordScore(double score)
+    public void RecordPartCompleted(double score, int totalParts)
     {
         if (score > BestScore) BestScore = score;
+        if (PartsCompleted < totalParts) PartsCompleted++;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 }
@@ -108,7 +111,13 @@ public sealed class ReviewItem
     }
 }
 
-public sealed record LessonAttemptOutcome(bool Passed, double Score, int XpEarned, bool FirstTime);
+public sealed record LessonAttemptOutcome(
+    bool Passed,
+    double Score,
+    int XpEarned,
+    bool FirstTime,
+    int PartsCompleted = 1,
+    int TotalParts = 1);
 public sealed record ReviewAttemptOutcome(int CorrectCount, int TotalCount, int XpEarned);
 
 /// <summary>
@@ -136,8 +145,18 @@ public sealed class LearnerProgress
 
     public static LearnerProgress Create(Guid userId) => new() { UserId = userId };
 
-    public bool IsLessonCompleted(string lessonId) =>
-        _completions.Any(c => c.LessonId == lessonId);
+    public int PartsCompletedFor(string lessonId)
+    {
+        var totalParts = CurriculumCatalog.FindLesson(lessonId)?.TotalParts ?? 1;
+        var comp = _completions.FirstOrDefault(c => c.LessonId == lessonId);
+        return comp is null ? 0 : Math.Min(comp.PartsCompleted, totalParts);
+    }
+
+    public bool IsLessonCompleted(string lessonId)
+    {
+        var totalParts = CurriculumCatalog.FindLesson(lessonId)?.TotalParts ?? 1;
+        return _completions.Any(c => c.LessonId == lessonId && c.PartsCompleted >= totalParts);
+    }
 
     public bool IsLessonUnlocked(string lessonId)
     {
@@ -223,16 +242,28 @@ public sealed class LearnerProgress
     {
         EnsureCanStartLesson(lessonId, today);
         score = Math.Clamp(score, 0.0, 1.0);
+        var totalParts = CurriculumCatalog.FindLesson(lessonId)?.TotalParts ?? 1;
 
         if (score < PassThreshold)
-            return new LessonAttemptOutcome(false, score, 0, false);
+            return new LessonAttemptOutcome(false, score, 0, false, PartsCompletedFor(lessonId), totalParts);
 
         var existing = _completions.FirstOrDefault(c => c.LessonId == lessonId);
-        var firstTime = existing is null;
+        bool advancedPart;
+        int partsNow;
         if (existing is null)
-            _completions.Add(new LessonCompletion(UserId, lessonId, score, today));
+        {
+            var created = new LessonCompletion(UserId, lessonId, score, today, partsCompleted: 1);
+            _completions.Add(created);
+            advancedPart = true;
+            partsNow = 1;
+        }
         else
-            existing.RecordScore(score);
+        {
+            var before = existing.PartsCompleted;
+            existing.RecordPartCompleted(score, totalParts);
+            advancedPart = existing.PartsCompleted > before;
+            partsNow = Math.Min(existing.PartsCompleted, totalParts);
+        }
 
         foreach (var key in introducedSrsKeys)
         {
@@ -240,7 +271,7 @@ public sealed class LearnerProgress
                 _reviewItems.Add(new ReviewItem(UserId, key, today));
         }
 
-        if (firstTime)
+        if (advancedPart)
         {
             if (DailyLessonsDate != today)
             {
@@ -254,7 +285,7 @@ public sealed class LearnerProgress
         var xp = 10 + (int)Math.Round(score * 10);
         Xp += xp;
 
-        return new LessonAttemptOutcome(true, score, xp, firstTime);
+        return new LessonAttemptOutcome(true, score, xp, advancedPart, partsNow, totalParts);
     }
 
     public ReviewAttemptOutcome CompleteDailyReview(IReadOnlyList<(string SrsKey, bool Correct, bool IsToneOnly)> answers, DateOnly today)

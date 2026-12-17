@@ -199,6 +199,12 @@ namespace Lingo.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("first_completed_on");
 
+                    b.Property<int>("PartsCompleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3)
+                        .HasColumnName("parts_completed");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

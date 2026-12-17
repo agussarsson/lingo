@@ -166,13 +166,26 @@ public sealed class DomainTests
         Assert.Equal(0, progress.Xp);
         Assert.False(progress.IsLessonUnlocked("b1-l2"));
 
-        // Passing Lesson 1 unlocks Lesson 2, enrolls SRS items for tomorrow, bumps streak
-        var pass = progress.CompleteLesson("b1-l1", 0.9, LessonSessionGenerator.SrsKeysForLesson(CurriculumCatalog.Lessons[0], profile), Today);
-        Assert.True(pass.Passed);
-        Assert.True(pass.FirstTime);
-        Assert.True(progress.IsLessonUnlocked("b1-l2"));
+        // Passing Part 1 of Lesson 1 enrolls SRS items and bumps streak, while Lesson 2 unlocks after 3/3 parts!
+        var l1Keys = LessonSessionGenerator.SrsKeysForLesson(CurriculumCatalog.Lessons[0], profile);
+        var part1 = progress.CompleteLesson("b1-l1", 0.9, l1Keys, Today);
+        Assert.True(part1.Passed);
+        Assert.True(part1.FirstTime);
+        Assert.Equal(1, part1.PartsCompleted);
+        Assert.Equal(3, part1.TotalParts);
+        Assert.False(progress.IsLessonUnlocked("b1-l2"));
         Assert.Equal(1, progress.CurrentStreak(Today));
         Assert.False(progress.IsReviewRequired(Today));
+
+        // Parts 2 & 3 complete the pod and unlock Lesson 2
+        var part2 = progress.CompleteLesson("b1-l1", 0.95, l1Keys, Today);
+        Assert.Equal(2, part2.PartsCompleted);
+        Assert.False(progress.IsLessonUnlocked("b1-l2"));
+
+        var part3 = progress.CompleteLesson("b1-l1", 1.0, l1Keys, Today);
+        Assert.Equal(3, part3.PartsCompleted);
+        Assert.True(progress.IsLessonCompleted("b1-l1"));
+        Assert.True(progress.IsLessonUnlocked("b1-l2"));
 
         // Next day: review is required before starting Lesson 2
         var tomorrow = Today.AddDays(1);
@@ -315,5 +328,19 @@ public sealed class DomainTests
         Assert.Contains(practiceSteps, s => s.Type == "match");
         Assert.Contains(practiceSteps, s => s.Type == "build");
         Assert.InRange(practiceSteps.Count(s => s.Phase == "test" && s.Graded), 3, 5);
+
+        // Multi-part pods: Part 2 (Drill) & Part 3 (Mastery) skip learnWord and include typed pinyin + sentence typing + Pinyin->English
+        var l2Idx = CurriculumCatalog.FindLessonIndex("b1-l2");
+        var part2Steps = LessonSessionGenerator.BuildLessonSteps(l2Idx, profile, rng: new Random(5), part: 2);
+        Assert.DoesNotContain(part2Steps, s => s.Type == "learnWord");
+        Assert.Contains(part2Steps, s => s.Type == "mcMeaning");
+        Assert.Contains(part2Steps, s => s.Type == "typePinyin");
+        Assert.Contains(part2Steps, s => s.Type == "typePinyinSentence");
+
+        var part3Steps = LessonSessionGenerator.BuildLessonSteps(l2Idx, profile, rng: new Random(6), part: 3);
+        Assert.DoesNotContain(part3Steps, s => s.Type == "learnWord");
+        Assert.Contains(part3Steps, s => s.Type == "typePinyin");
+        Assert.Contains(part3Steps, s => s.Type == "typePinyinSentence");
+        Assert.Contains(part3Steps, s => s.Phase == "test" && (s.Type == "typePinyin" || s.Type == "typePinyinSentence"));
     }
 }
