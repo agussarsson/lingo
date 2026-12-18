@@ -1,9 +1,8 @@
 name: Daily Study Reminders
 
 on:
-  schedule:
-    # Runs off the :00 top-of-hour stampede so GitHub Actions fires reliably every hour
-    - cron: '12 * * * *'
+  # Scheduled triggering moved to Cloudflare Workers Cron (workers/reminder-cron)
+  # for exact-minute reliability; keep manual workflow_dispatch for testing.
   workflow_dispatch:
 
 jobs:
