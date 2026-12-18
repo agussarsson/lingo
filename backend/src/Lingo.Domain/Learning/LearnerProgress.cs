@@ -163,6 +163,8 @@ public sealed class LearnerProgress
         var idx = CurriculumCatalog.FindLessonIndex(lessonId);
         if (idx < 0) return false;
         if (idx == 0) return true;
+        // Never re-lock a pod that already has at least Part 1 completed
+        if (PartsCompletedFor(lessonId) > 0) return true;
         return IsLessonCompleted(CurriculumCatalog.Lessons[idx - 1].Id);
     }
 

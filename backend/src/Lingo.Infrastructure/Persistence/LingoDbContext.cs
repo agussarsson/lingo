@@ -68,7 +68,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
             e.ToTable("lesson_completions");
             e.HasKey(x => new { x.UserId, x.LessonId });
             e.Property(x => x.LessonId).HasMaxLength(32);
-            e.Property(x => x.PartsCompleted).HasDefaultValue(3).IsRequired();
+            e.Property(x => x.PartsCompleted).HasDefaultValue(1).IsRequired();
         });
 
         builder.Entity<ReviewItem>(e =>

@@ -92,7 +92,13 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
                 var done = progress.IsLessonCompleted(l.Id);
                 var partsDone = progress.PartsCompletedFor(l.Id);
                 completionMap.TryGetValue(l.Id, out var comp);
-                var status = done ? "done" : nextLesson?.Id == l.Id ? "current" : "locked";
+                var status = done
+                    ? "done"
+                    : nextLesson?.Id == l.Id
+                        ? "current"
+                        : partsDone > 0
+                            ? "in_progress"
+                            : "locked";
                 var paused = activeSessions.TryGetValue(l.Id, out var sess);
                 return new LessonNodeDto(
                     l.Id, l.Title, l.Kind.ToString().ToLowerInvariant(), status, comp?.BestScore,

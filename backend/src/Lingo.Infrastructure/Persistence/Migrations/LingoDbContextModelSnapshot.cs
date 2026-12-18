@@ -202,7 +202,7 @@ namespace Lingo.Infrastructure.Persistence.Migrations
                     b.Property<int>("PartsCompleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
-                        .HasDefaultValue(3)
+                        .HasDefaultValue(1)
                         .HasColumnName("parts_completed");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
