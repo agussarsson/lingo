@@ -128,6 +128,7 @@ app.Use(async (ctx, next) =>
         "font-src 'self' https://fonts.gstatic.com; " +
         "img-src 'self' data:; " +
         "connect-src 'self'; " +
+        "worker-src 'self'; " +
         "object-src 'none'; " +
         "form-action 'self'; " +
         "base-uri 'self'; frame-ancestors 'none'";
@@ -553,6 +554,13 @@ pushGroup.MapPost("/subscribe", async (
     if (existing is null)
     {
         var userSubs = await db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
+        if (userSubs.Count >= 5)
+            return Results.BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "too_many_subscriptions",
+                Detail = "Maximum of 5 push notification devices reached. Turn off notifications first to reset.",
+            });
         var defaultHours = req.ReminderHours ?? (userSubs.Count > 0 ? userSubs[0].ParsedReminderHours() : PushSubscription.DefaultReminderHours);
         var sub = PushSubscription.Create(userId, req.Endpoint, req.P256dh, req.Auth, defaultHours);
         db.PushSubscriptions.Add(sub);
@@ -731,7 +739,7 @@ api.MapPost("/jobs/send-reminders", async (
 
     await db.SaveChangesAsync(ct);
     return Results.Ok(new ReminderRunResponse(checkedUsers, sent, removedExpired));
-});
+}).RequireRateLimiting("auth");
 
 // Serve built React SPA from wwwroot in production container
 if (Directory.Exists(Path.Combine(app.Environment.ContentRootPath, "wwwroot")))
