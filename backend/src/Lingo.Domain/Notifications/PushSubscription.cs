@@ -44,8 +44,14 @@ public sealed class PushSubscription
     public void UpdateKeys(string endpoint, string p256dh, string auth)
     {
         var cleanEndpoint = endpoint?.Trim() ?? string.Empty;
-        if (!Uri.TryCreate(cleanEndpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || cleanEndpoint.Length > 2048)
-            throw new DomainException("invalid_push_endpoint", "Push endpoint must be a valid HTTPS URL.");
+        if (!Uri.TryCreate(cleanEndpoint, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.IsDefaultPort ||
+            cleanEndpoint.Length > 2048 ||
+            !IsAllowedPushHost(uri.Host))
+        {
+            throw new DomainException("invalid_push_endpoint", "Push endpoint must be a valid HTTPS Web Push provider URL.");
+        }
 
         if (string.IsNullOrWhiteSpace(p256dh) || p256dh.Length > 256 || string.IsNullOrWhiteSpace(auth) || auth.Length > 128)
             throw new DomainException("invalid_push_keys", "Push encryption keys are invalid.");
@@ -53,6 +59,15 @@ public sealed class PushSubscription
         Endpoint = cleanEndpoint;
         P256dh = p256dh.Trim();
         Auth = auth.Trim();
+    }
+
+    private static bool IsAllowedPushHost(string host)
+    {
+        var h = host.ToLowerInvariant();
+        return h == "web.push.apple.com" || h.EndsWith(".push.apple.com", StringComparison.Ordinal) ||
+               h == "fcm.googleapis.com" ||
+               h == "updates.push.services.mozilla.com" || h.EndsWith(".push.services.mozilla.com", StringComparison.Ordinal) ||
+               h.EndsWith(".notify.windows.com", StringComparison.Ordinal);
     }
 
     public void SetReminderHours(IEnumerable<int> hours)

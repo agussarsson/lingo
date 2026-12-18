@@ -10,8 +10,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Portfolio.Application.Abstractions;
-using Portfolio.Infrastructure.Persistence;
 
 namespace Lingo.Api.Tests;
 
@@ -36,61 +34,11 @@ public sealed class FakePushNotificationService : IPushNotificationService
     }
 }
 
-public sealed class FakeMarketDataProvider : IMarketDataProvider
-{
-    public Task<IReadOnlyList<MarketSearchHit>> SearchAsync(string query, CancellationToken ct = default)
-    {
-        var q = query.Trim().ToUpperInvariant();
-        if (q is "SE0015811963" || q.Contains("INVESTOR"))
-            return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("INVE-B.ST", "Investor B", "Stock", "SEK", "Stockholm")]);
-        if (q is "US67066G1040" || q.Contains("NVDA") || q.Contains("NVIDIA"))
-            return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("NVDA", "NVIDIA Corp", "Stock", "USD", "NASDAQ")]);
-        return Task.FromResult<IReadOnlyList<MarketSearchHit>>([new("IWDA.AS", "iShares Core MSCI World UCITS ETF", "Etf", "EUR", "Amsterdam")]);
-    }
-
-    public Task<IReadOnlyList<MarketPriceBar>> FetchDailyPricesAsync(string ticker, DateOnly fromDate, CancellationToken ct = default)
-    {
-        var t = ticker.Trim().ToUpperInvariant();
-        var price = t switch
-        {
-            "INVE-B.ST" => 320m,
-            "NVDA" => 150m,
-            "IWDA.AS" => 100m,
-            "BTC-USD" => 95000m,
-            _ => 100m,
-        };
-        var d1 = new DateOnly(2026, 11, 27);
-        var d2 = new DateOnly(2026, 11, 28);
-        return Task.FromResult<IReadOnlyList<MarketPriceBar>>([
-            new(d1, price * 0.98m, price * 0.98m),
-            new(d2, price, price),
-        ]);
-    }
-
-    public Task<IReadOnlyList<MarketFxBar>> FetchFxRatesAsync(string fromCurrency, string toCurrency, DateOnly fromDate, CancellationToken ct = default)
-    {
-        var pair = $"{fromCurrency.ToUpperInvariant()}{toCurrency.ToUpperInvariant()}";
-        var rate = pair switch
-        {
-            "USDSEK" => 10.50m,
-            "EURSEK" => 11.40m,
-            "SEKUSD" => 0.095m,
-            _ => 1.00m,
-        };
-        return Task.FromResult<IReadOnlyList<MarketFxBar>>([
-            new(new DateOnly(2026, 11, 28), rate),
-        ]);
-    }
-}
-
 public sealed class LingoWebFactory : WebApplicationFactory<Program>
 {
     public FakeClock Clock { get; } = new();
     public FakePushNotificationService Push { get; } = new();
-    public FakeMarketDataProvider MarketData { get; } = new();
-    public string? PortfolioAllowedUsers { get; set; }
     private readonly string _dbName = $"lingo_test_{Guid.NewGuid()}";
-    private readonly string _portfolioDbName = $"portfolio_test_{Guid.NewGuid()}";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -100,28 +48,21 @@ public sealed class LingoWebFactory : WebApplicationFactory<Program>
             cfg.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Jobs:CronSecret"] = "test-cron-secret-123",
-                ["Security:PortfolioAllowedUsers"] = PortfolioAllowedUsers,
             });
         });
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<LingoDbContext>>();
             services.RemoveAll<LingoDbContext>();
-            services.RemoveAll<DbContextOptions<PortfolioDbContext>>();
-            services.RemoveAll<PortfolioDbContext>();
             var efConfig = services.Where(d => d.ServiceType.FullName?.Contains("IDbContextOptionsConfiguration") == true).ToList();
             foreach (var d in efConfig) services.Remove(d);
             services.AddDbContext<LingoDbContext>(opt => opt.UseInMemoryDatabase(_dbName));
-            services.AddDbContext<PortfolioDbContext>(opt => opt.UseInMemoryDatabase(_portfolioDbName));
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
 
             services.RemoveAll<IPushNotificationService>();
             services.AddSingleton<IPushNotificationService>(Push);
-
-            services.RemoveAll<IMarketDataProvider>();
-            services.AddSingleton<IMarketDataProvider>(MarketData);
         });
     }
 }
@@ -384,6 +325,11 @@ public sealed class ApiIntegrationTests
         Assert.Equal(HttpStatusCode.OK, tzOk.StatusCode);
         var tzBad = await client.PutAsJsonAsync("/api/profile/timezone", new UpdateTimeZoneRequest("Mars/Olympus"));
         Assert.Equal(HttpStatusCode.BadRequest, tzBad.StatusCode);
+
+        // Non-Web-Push endpoint rejected to prevent SSRF
+        var ssrfRes = await client.PostAsJsonAsync("/api/push/subscribe",
+            new PushSubscribeRequest("https://internal.example.com/secret", "p256dh_key_value", "auth_key_value"));
+        Assert.Equal(HttpStatusCode.BadRequest, ssrfRes.StatusCode);
 
         // Subscribe to push & verify default hours [15, 20, 22, 23]
         var subRes = await client.PostAsJsonAsync("/api/push/subscribe",
