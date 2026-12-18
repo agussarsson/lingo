@@ -267,14 +267,17 @@ export function HomePage() {
                 {block.lessons.map((lesson, idx) => {
                   const locked = lesson.status === 'locked';
                   const current = lesson.status === 'current';
+                  const inProgress = lesson.status === 'in_progress';
                   const done = lesson.status === 'done';
                   const paused = lesson.hasPausedSession && !locked;
                   const partsDone = lesson.partsCompleted ?? (done ? 1 : 0);
                   const totalParts = lesson.totalParts ?? 1;
+                  const showPodBar = (current || inProgress) && totalParts > 1;
+                  const showCheatSheet = done || partsDone > 0;
 
                   const subtitle = paused
                     ? `In progress · step ${(lesson.pausedStep ?? 0) + 1} of ${lesson.pausedTotal ?? '?'}`
-                    : current && totalParts > 1
+                    : showPodBar
                     ? `${KIND_LABEL[lesson.kind]} · part ${Math.min(partsDone + 1, totalParts)} of ${totalParts}`
                     : KIND_LABEL[lesson.kind];
 
@@ -297,7 +300,7 @@ export function HomePage() {
                         className={`flex items-center rounded-[12px] border transition ${
                           current
                             ? 'lesson-row-current border-[1.5px] hover:-translate-y-0.5 hover:shadow-sm'
-                            : done
+                            : done || inProgress
                             ? 'lesson-row-default hover:-translate-y-0.5'
                             : 'lesson-row-locked'
                         }`}
@@ -316,13 +319,15 @@ export function HomePage() {
                                 ? { backgroundColor: 'var(--jade)', color: '#fff' }
                                 : current
                                 ? { backgroundColor: 'var(--accent)', color: '#fff' }
+                                : inProgress
+                                ? { backgroundColor: 'var(--jade-soft)', color: 'var(--jade)' }
                                 : { backgroundColor: 'var(--surface)', color: 'var(--muted)' }
                             }
                             className="w-8 h-8 rounded-[8px] grid place-items-center flex-none"
                           >
                             {done ? (
                               <Check size={16} strokeWidth={2.75} />
-                            ) : current ? (
+                            ) : current || inProgress ? (
                               <Play size={14} strokeWidth={2.5} fill="currentColor" className="translate-x-[0.5px]" />
                             ) : (
                               <Lock size={14} strokeWidth={2} />
@@ -332,7 +337,7 @@ export function HomePage() {
                           <span className="flex-1 min-w-0">
                             <span className="block font-semibold truncate">{lesson.title}</span>
                             <span className="block text-xs text-muted truncate">{subtitle}</span>
-                            {current && totalParts > 1 && (
+                            {showPodBar && (
                               <span className="mt-1.5 flex items-center gap-1" aria-label={`Part ${partsDone} of ${totalParts} completed`}>
                                 {Array.from({ length: totalParts }).map((_, pIdx) => (
                                   <span
@@ -347,8 +352,8 @@ export function HomePage() {
                             )}
                           </span>
 
-                          {current && totalParts > 1 && (
-                            <span className="text-xs font-bold text-accent tabular-nums flex-none">
+                          {showPodBar && (
+                            <span className={`text-xs font-bold tabular-nums flex-none ${current ? 'text-accent' : 'text-jade'}`}>
                               {partsDone}/{totalParts}
                             </span>
                           )}
@@ -360,7 +365,7 @@ export function HomePage() {
                           )}
                         </button>
 
-                        {done && (
+                        {showCheatSheet && (
                           <Link
                             to={`/lesson/${lesson.id}/cheatsheet`}
                             title="Cheat sheet"

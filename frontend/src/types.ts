@@ -40,7 +40,7 @@ export interface LessonNode {
   id: string;
   title: string;
   kind: 'words' | 'phrases' | 'practice' | 'review';
-  status: 'done' | 'current' | 'locked';
+  status: 'done' | 'current' | 'in_progress' | 'locked';
   bestScore: number | null;
   hasPausedSession: boolean;
   pausedStep: number | null;
