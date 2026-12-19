@@ -29,7 +29,7 @@ export function CheatSheetPage() {
           </div>
           <h2 className="text-xl font-bold">Cheat sheet locked</h2>
           <p className="text-muted">Finish the previous lesson first to unlock this cheat sheet.</p>
-          <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3 cursor-pointer">
+          <button type="button" onClick={() => navigate('/languages')} className="btn-primary w-full py-3 cursor-pointer">
             Back to path
           </button>
         </div>
@@ -42,7 +42,7 @@ export function CheatSheetPage() {
 
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
-      <TopBar back="/" title="Cheat sheet" />
+      <TopBar back="/languages" title="Cheat sheet" />
 
       <div className="space-y-3">
         <div className="space-y-1">

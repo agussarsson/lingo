@@ -45,7 +45,7 @@ export function WordsPage() {
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-4 animate-enter-up">
       <TopBar
-        back="/"
+        back="/languages"
         title="My words"
         right={
           <div

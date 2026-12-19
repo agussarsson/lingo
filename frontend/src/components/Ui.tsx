@@ -72,30 +72,3 @@ export function TopBar({
     </header>
   );
 }
-
-export function PortalSwitch({ active }: { active: 'languages' | 'daily' }) {
-  return (
-    <nav
-      aria-label="Portal section"
-      className="inline-flex items-center rounded-[10px] p-1 bg-subtle border"
-      style={{ borderColor: 'var(--border)' }}
-    >
-      <Link
-        to="/"
-        className={`px-3 py-1 rounded-[7px] text-xs font-bold transition ${
-          active === 'languages' ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
-        }`}
-      >
-        Languages
-      </Link>
-      <Link
-        to="/daily"
-        className={`px-3 py-1 rounded-[7px] text-xs font-bold transition ${
-          active === 'daily' ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
-        }`}
-      >
-        Daily
-      </Link>
-    </nav>
-  );
-}

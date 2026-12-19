@@ -5,12 +5,13 @@ import { api, ApiError } from './api/client';
 import { AuthPage } from './features/auth/AuthPage';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { HomePage } from './features/home/HomePage';
+import { HubPage } from './features/hub/HubPage';
 import { SessionPage } from './features/session/SessionPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntroPage } from './features/settings/IntroPage';
 import { CheatSheetPage } from './features/cheatsheet/CheatSheetPage';
 import { WordsPage } from './features/words/WordsPage';
-import { DailyPage } from './features/daily/DailyPage';
+import { DailyFactPage, DailyHubPage, DailyMlPage, DailyWordPage } from './features/daily/DailyPage';
 
 export function App() {
   const qc = useQueryClient();
@@ -77,11 +78,27 @@ export function App() {
         />
         <Route
           path="/"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <HubPage />}
+        />
+        <Route
+          path="/languages"
           element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <HomePage />}
         />
         <Route
           path="/daily"
-          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyPage />}
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyHubPage />}
+        />
+        <Route
+          path="/daily/word"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyWordPage />}
+        />
+        <Route
+          path="/daily/fact"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyFactPage />}
+        />
+        <Route
+          path="/daily/ml"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyMlPage />}
         />
         <Route
           path="/lesson/:lessonId/cheatsheet"

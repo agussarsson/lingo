@@ -301,7 +301,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
       await persistProgress(session, index, queueRef.current, resultsRef.current);
       await qc.invalidateQueries({ queryKey: ['path'] });
     }
-    navigate('/');
+    navigate('/languages');
   }
 
   async function handleRestart() {
@@ -326,7 +326,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           </div>
           <h2 className="text-xl font-bold">Cannot start session</h2>
           <p className="text-muted">{loadError}</p>
-          <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3 cursor-pointer">
+          <button type="button" onClick={() => navigate('/languages')} className="btn-primary w-full py-3 cursor-pointer">
             Back to path
           </button>
         </div>
@@ -341,7 +341,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           <div className="text-5xl">✨</div>
           <h2 className="text-2xl font-bold">Nothing to review</h2>
           <p className="text-muted">You&apos;re all caught up!</p>
-          <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3.5 cursor-pointer">
+          <button type="button" onClick={() => navigate('/languages')} className="btn-primary w-full py-3.5 cursor-pointer">
             Back to path
           </button>
         </div>
@@ -377,7 +377,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/languages')}
             className="w-full py-3 rounded-[10px] text-muted font-semibold hover:opacity-80 cursor-pointer transition"
           >
             Back to path
@@ -467,7 +467,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
         )}
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/languages')}
           className={`w-full py-3.5 cursor-pointer ${!podMastered || (lessonOutcome.isIntroSummary && podMastered) ? 'btn-secondary' : 'btn-primary'}`}
         >
           {!podMastered ? 'Back to path' : 'Continue'}
@@ -490,7 +490,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             {pct >= 80 ? 'Your memory is getting stronger.' : 'The ones you missed will come back sooner.'}
           </p>
         </div>
-        <button type="button" onClick={() => navigate('/')} className="btn-primary w-full py-3.5 cursor-pointer">
+        <button type="button" onClick={() => navigate('/languages')} className="btn-primary w-full py-3.5 cursor-pointer">
           Continue
         </button>
       </div>
