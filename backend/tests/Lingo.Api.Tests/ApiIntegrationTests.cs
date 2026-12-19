@@ -455,7 +455,7 @@ public sealed class ApiIntegrationTests
         Assert.Equal(1, first.ActiveConcept.Order);
         Assert.Equal(0, first.CurrentConceptIndex);
         Assert.Equal(0, first.ReadConceptCount);
-        Assert.Equal(35, first.TotalConcepts);
+        Assert.Equal(60, first.TotalConcepts);
 
         // Shuffle word offset returns a different Swedish word
         var shuffled = await client.GetFromJsonAsync<DailyKnowledgeResponse>("/api/daily?wordOffset=5&factOffset=3");

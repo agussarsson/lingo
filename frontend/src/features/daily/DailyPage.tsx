@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { MathFormula } from '../../components/MathFormula';
 import { TopBar } from '../../components/Ui';
 import type { MlConceptSummaryDto } from '../../types';
 
@@ -122,8 +123,8 @@ export function DailyHubPage() {
             </div>
             <p className="text-sm text-muted">
               {data
-                ? `MSc refresher notes · ${data.readConceptCount} read`
-                : 'Sequenced MSc refresher notes'}
+                ? `Ground-up refresher · ${data.readConceptCount} read`
+                : 'Ground-up AI & stats refresher'}
             </p>
           </div>
           <ChevronRight size={19} strokeWidth={2} className="text-muted flex-none group-hover:translate-x-0.5 transition" />
@@ -433,13 +434,16 @@ export function DailyMlPage() {
               )}
             </div>
 
-            <p className="text-base leading-relaxed text-muted">{concept.intuition}</p>
-
-            <div className="bg-subtle rounded-[10px] px-4 py-3 font-mono text-xs leading-relaxed overflow-x-auto">
-              {concept.mathModel}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
+                The intuition
+              </div>
+              <p className="text-sm sm:text-[15px] leading-relaxed">{concept.intuition}</p>
             </div>
 
-            <div className="space-y-1.5 pt-1">
+            <MathFormula latex={concept.mathModel} />
+
+            <div className="space-y-1.5">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-muted">
                 In practice
               </div>
