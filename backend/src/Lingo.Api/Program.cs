@@ -424,16 +424,16 @@ api.MapGet("/profile/introduction", async (ClaimsPrincipal principal, LearningAp
     .RequireAuthorization();
 
 // ---------------- Path, Lessons & Daily Review ----------------
-api.MapGet("/path", async (ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
-    Results.Ok(await learning.GetPathAsync(GetUserId(principal), ct)))
+api.MapGet("/path", async (string? course, ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
+    Results.Ok(await learning.GetPathAsync(GetUserId(principal), course, ct)))
     .RequireAuthorization();
 
-api.MapGet("/words", async (ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
-    Results.Ok(await learning.GetLearnedWordsAsync(GetUserId(principal), ct)))
+api.MapGet("/words", async (string? course, ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
+    Results.Ok(await learning.GetLearnedWordsAsync(GetUserId(principal), course, ct)))
     .RequireAuthorization();
 
-api.MapGet("/stats", async (ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
-    Results.Ok(await learning.GetStatsAsync(GetUserId(principal), ct)))
+api.MapGet("/stats", async (string? course, ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
+    Results.Ok(await learning.GetStatsAsync(GetUserId(principal), course, ct)))
     .RequireAuthorization();
 
 api.MapGet("/lessons/{lessonId}/cheatsheet", async (
@@ -468,11 +468,12 @@ api.MapPost("/lessons/{lessonId}/complete", async (
     return Results.Ok(await learning.CompleteLessonAsync(GetUserId(principal), lessonId, req, ct));
 }).RequireAuthorization();
 
-api.MapGet("/reviews/daily", async (ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
-    Results.Ok(await learning.StartDailyReviewAsync(GetUserId(principal), ct)))
+api.MapGet("/reviews/daily", async (string? course, ClaimsPrincipal principal, LearningAppService learning, CancellationToken ct) =>
+    Results.Ok(await learning.StartDailyReviewAsync(GetUserId(principal), course, ct)))
     .RequireAuthorization();
 
 api.MapPost("/reviews/daily/complete", async (
+    string? course,
     CompleteReviewRequest req,
     IValidator<CompleteReviewRequest> validator,
     ClaimsPrincipal principal,
@@ -483,7 +484,7 @@ api.MapPost("/reviews/daily/complete", async (
     if (!validation.IsValid)
         return Results.ValidationProblem(validation.ToDictionary());
 
-    return Results.Ok(await learning.CompleteDailyReviewAsync(GetUserId(principal), req, ct));
+    return Results.Ok(await learning.CompleteDailyReviewAsync(GetUserId(principal), req, course, ct));
 }).RequireAuthorization();
 
 // ---------------- Auto-saved / Paused Sessions ----------------

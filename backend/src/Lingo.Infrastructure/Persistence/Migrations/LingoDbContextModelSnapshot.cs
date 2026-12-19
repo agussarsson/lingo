@@ -158,6 +158,10 @@ namespace Lingo.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("daily_lessons_date");
 
+                    b.Property<DateOnly?>("LastFrenchReviewDate")
+                        .HasColumnType("date")
+                        .HasColumnName("last_french_review_date");
+
                     b.Property<DateOnly?>("LastReviewDate")
                         .HasColumnType("date")
                         .HasColumnName("last_review_date");

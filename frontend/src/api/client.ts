@@ -2,6 +2,7 @@ import type {
   CheatSheetResponse,
   CompleteLessonResponse,
   CompleteReviewResponse,
+  CourseId,
   LearnedWordDto,
   MeResponse,
   PathResponse,
@@ -76,9 +77,15 @@ export const api = {
   pushUnsubscribe: () => request<{ ok: boolean }>('DELETE', '/api/push/subscribe'),
   pushTest: () => request<{ sent: number; removedExpired: number }>('POST', '/api/push/test'),
 
-  path: () => request<PathResponse>('GET', '/api/path'),
-  words: () => request<{ words: LearnedWordDto[] }>('GET', '/api/words'),
-  stats: () => request<StatsResponse>('GET', '/api/stats'),
+  path: (course: CourseId = 'zh') =>
+    request<PathResponse>('GET', `/api/path?course=${encodeURIComponent(course)}`),
+  words: (course: CourseId = 'zh') =>
+    request<{ words: LearnedWordDto[]; courseId?: CourseId; audioLang?: 'zh-CN' | 'fr-FR' }>(
+      'GET',
+      `/api/words?course=${encodeURIComponent(course)}`,
+    ),
+  stats: (course: CourseId = 'zh') =>
+    request<StatsResponse>('GET', `/api/stats?course=${encodeURIComponent(course)}`),
   cheatSheet: (lessonId: string) =>
     request<CheatSheetResponse>('GET', `/api/lessons/${encodeURIComponent(lessonId)}/cheatsheet`),
   startLesson: (lessonId: string, testOnly = false) =>
@@ -95,12 +102,14 @@ export const api = {
       meaningSucceededKeys,
     }),
 
-  startReview: () => request<SessionResponse>('GET', '/api/reviews/daily'),
+  startReview: (course: CourseId = 'zh') =>
+    request<SessionResponse>('GET', `/api/reviews/daily?course=${encodeURIComponent(course)}`),
   completeReview: (
     answers: { srsKey: string; correct: boolean; isToneOnly?: boolean }[],
     extraMeaningMissedKeys: string[] = [],
+    course: CourseId = 'zh',
   ) =>
-    request<CompleteReviewResponse>('POST', '/api/reviews/daily/complete', {
+    request<CompleteReviewResponse>('POST', `/api/reviews/daily/complete?course=${encodeURIComponent(course)}`, {
       answers,
       extraMeaningMissedKeys,
     }),

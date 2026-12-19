@@ -38,6 +38,16 @@ public sealed record LessonTip(
     string Body,
     string? Example = null);
 
+public sealed record FillBlankTemplate(
+    string Id,
+    string PromptBefore,
+    string PromptAfter,
+    string BlankAnswer,
+    string Cue,
+    string English,
+    IReadOnlyList<string> Distractors,
+    string? Note = null);
+
 public sealed record LessonDefinition(
     string Id,
     string BlockId,
@@ -48,8 +58,10 @@ public sealed record LessonDefinition(
     IReadOnlyList<SentenceTemplate> Sentences,
     bool IsIntroSummary = false,
     IReadOnlyList<DialogueTemplate>? Dialogues = null,
-    IReadOnlyList<LessonTip>? Tips = null)
+    IReadOnlyList<LessonTip>? Tips = null,
+    IReadOnlyList<FillBlankTemplate>? FillBlanks = null)
 {
+    public string CourseId => CourseIds.CourseForLesson(Id);
     public int TotalParts => Kind is LessonKind.Words or LessonKind.Phrases ? 3 : 2;
 }
 
@@ -724,17 +736,53 @@ public static class CurriculumCatalog
     public static readonly IReadOnlyList<LessonDefinition> Lessons =
         Blocks.SelectMany(b => b.Lessons).ToList();
 
-    private static readonly Dictionary<string, int> LessonIndexMap =
+    public static IReadOnlyList<BlockDefinition> FrenchBlocks => FrenchCurriculum.Blocks;
+
+    public static readonly IReadOnlyList<LessonDefinition> FrenchLessons =
+        FrenchCurriculum.Blocks.SelectMany(b => b.Lessons).ToList();
+
+    public static readonly IReadOnlyList<LessonDefinition> AllLessons =
+        Lessons.Concat(FrenchLessons).ToList();
+
+    private static readonly Dictionary<string, int> MandarinLessonIndexMap =
         Lessons.Select((l, i) => (l.Id, i)).ToDictionary(x => x.Id, x => x.i);
 
+    private static readonly Dictionary<string, int> FrenchLessonIndexMap =
+        FrenchLessons.Select((l, i) => (l.Id, i)).ToDictionary(x => x.Id, x => x.i);
+
+    private static readonly Dictionary<string, LessonDefinition> AllLessonMap =
+        AllLessons.ToDictionary(l => l.Id);
+
     private static readonly Dictionary<string, SentenceTemplate> SentenceMap =
-        Lessons.SelectMany(l => l.Sentences).ToDictionary(s => s.Id);
+        AllLessons.SelectMany(l => l.Sentences).ToDictionary(s => s.Id);
+
+    public static IReadOnlyList<BlockDefinition> BlocksFor(string? course) =>
+        CourseIds.Normalize(course) == CourseIds.French ? FrenchBlocks : Blocks;
+
+    public static IReadOnlyList<LessonDefinition> LessonsFor(string? course) =>
+        CourseIds.Normalize(course) == CourseIds.French ? FrenchLessons : Lessons;
 
     public static int FindLessonIndex(string lessonId) =>
-        LessonIndexMap.TryGetValue(lessonId, out var idx) ? idx : -1;
+        MandarinLessonIndexMap.TryGetValue(lessonId, out var idx) ? idx : -1;
+
+    public static int FindCourseLessonIndex(string lessonId, out string courseId)
+    {
+        if (MandarinLessonIndexMap.TryGetValue(lessonId, out var zhIdx))
+        {
+            courseId = CourseIds.Mandarin;
+            return zhIdx;
+        }
+        if (FrenchLessonIndexMap.TryGetValue(lessonId, out var frIdx))
+        {
+            courseId = CourseIds.French;
+            return frIdx;
+        }
+        courseId = CourseIds.Mandarin;
+        return -1;
+    }
 
     public static LessonDefinition? FindLesson(string lessonId) =>
-        FindLessonIndex(lessonId) is >= 0 and var idx ? Lessons[idx] : null;
+        AllLessonMap.TryGetValue(lessonId, out var l) ? l : null;
 
     public static SentenceTemplate? FindSentence(string sentenceId) =>
         SentenceMap.TryGetValue(sentenceId, out var s) ? s : null;

@@ -46,6 +46,30 @@ export function normalizeTypedPinyin(input: string): string {
     .trim();
 }
 
+/** Normalizes typed French so accents, ligatures (œ/æ), case, apostrophes and punctuation are optional (e.g. "ca marche" === "ça marche", "cetait" === "c'était"). */
+export function normalizeTypedFrench(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’\-.,!?«»;:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Matches typed target text ignoring tone marks (Mandarin) or accents (French), punctuation, and minor spacing differences. */
+export function isTypedTargetMatch(userInput: string, expected: string, lang: 'zh-CN' | 'fr-FR' = 'zh-CN'): boolean {
+  if (lang === 'fr-FR') {
+    const a = normalizeTypedFrench(userInput);
+    const b = normalizeTypedFrench(expected);
+    if (!a || !b) return false;
+    return a === b || a.replace(/\s+/g, '') === b.replace(/\s+/g, '');
+  }
+  return isTypedPinyinMatch(userInput, expected);
+}
+
 /** Matches typed pinyin ignoring tones, punctuation, and minor spacing differences (e.g. "xie xie" === "xièxie"). */
 export function isTypedPinyinMatch(userInput: string, expected: string): boolean {
   const a = normalizeTypedPinyin(userInput);

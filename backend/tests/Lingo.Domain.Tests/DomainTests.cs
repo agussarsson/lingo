@@ -343,4 +343,119 @@ public sealed class DomainTests
         Assert.Contains(part3Steps, s => s.Type == "typePinyinSentence");
         Assert.Contains(part3Steps, s => s.Phase == "test" && (s.Type == "typePinyin" || s.Type == "typePinyinSentence"));
     }
+
+    [Fact]
+    public void FrenchCurriculum_AllEightBlocksResolveWithValidFillBlanksAndNoMandarinLeak()
+    {
+        var profile = SampleProfile();
+        Assert.Equal(8, CurriculumCatalog.FrenchBlocks.Count);
+        Assert.Equal(32, CurriculumCatalog.FrenchLessons.Count);
+
+        var known = new HashSet<string>();
+        foreach (var lesson in CurriculumCatalog.FrenchLessons)
+        {
+            Assert.Equal(CourseIds.French, lesson.CourseId);
+            var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
+            Assert.Equal(lesson.Sentences.Count, content.Sentences.Count);
+
+            foreach (var item in content.NewItems.Concat(content.ReviewItems))
+                known.Add(item.Id);
+
+            foreach (var s in content.Sentences)
+            {
+                Assert.True(s.Words.Count >= 2, $"{s.Id} has fewer than 2 words");
+                Assert.DoesNotContain("，", s.Hanzi);
+                Assert.DoesNotContain("。", s.Hanzi);
+                Assert.Equal(s.Text, s.Hanzi);
+                foreach (var w in s.Words)
+                    Assert.True(known.Contains(w.Id!), $"{s.Id} uses '{w.Pinyin}' ({w.Id}) before it is taught");
+            }
+
+            for (var part = 1; part <= lesson.TotalParts; part++)
+            {
+                var steps = LessonSessionGenerator.BuildLessonSteps(lesson.Id, profile, rng: new Random(100 + part), part: part);
+                Assert.Contains(steps, s => s.Phase == "test" && s.Graded);
+                Assert.DoesNotContain(steps, s => s.Type == "tone");
+
+                foreach (var step in steps)
+                {
+                    if (step.OptionItems is not null)
+                        Assert.All(step.OptionItems.Values, oi => Assert.StartsWith("fr:", oi.Id));
+
+                    if (step.Type is "mcMeaning" or "mcPinyin" or "mcSentence")
+                    {
+                        Assert.NotNull(step.Options);
+                        Assert.Contains(step.Answer, step.Options!);
+                        Assert.Equal(step.Options!.Count, step.Options.Distinct().Count());
+                        Assert.True(step.Options.Count >= 3);
+                    }
+                    if (step.Type == "fillBlank")
+                    {
+                        Assert.NotNull(step.FillBlank);
+                        if (!step.FillBlank!.Typed)
+                        {
+                            Assert.NotNull(step.FillBlank.Options);
+                            Assert.Contains(step.FillBlank.BlankAnswer, step.FillBlank.Options!);
+                            Assert.Equal(step.FillBlank.Options!.Count, step.FillBlank.Options.Distinct().Count());
+                        }
+                    }
+                    if (step.Type == "build")
+                    {
+                        var available = step.Tiles!.Select(t => t.Pinyin).ToList();
+                        foreach (var expected in step.ExpectedOrder!)
+                        {
+                            var idx = available.IndexOf(expected);
+                            Assert.True(idx >= 0, $"Tile '{expected}' missing in {lesson.Id}");
+                            available.RemoveAt(idx);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify Part 1 has choice fillBlank and Part 3 Mastery has typed fillBlank on fr-b2-l2
+        var b2l2Part1 = LessonSessionGenerator.BuildLessonSteps("fr-b2-l2", profile, rng: new Random(1), part: 1);
+        Assert.Contains(b2l2Part1, s => s.Type == "fillBlank" && s.FillBlank is { Typed: false });
+
+        var b2l2Part3 = LessonSessionGenerator.BuildLessonSteps("fr-b2-l2", profile, rng: new Random(1), part: 3);
+        Assert.Contains(b2l2Part3, s => s.Type == "fillBlank" && s.FillBlank is { Typed: true });
+    }
+
+    [Fact]
+    public void FrenchAndMandarinProgress_StayIndependentWithSharedStreak()
+    {
+        var profile = SampleProfile();
+        var progress = LearnerProgress.Create(profile.UserId);
+
+        // Both first lessons unlock independently on day 1
+        Assert.True(progress.IsLessonUnlocked("b1-l1"));
+        Assert.True(progress.IsLessonUnlocked("fr-b1-l1"));
+        Assert.False(progress.IsLessonUnlocked("fr-b1-l2"));
+
+        // Complete Part 1 of French Lesson 1
+        var frKeys = LessonSessionGenerator.SrsKeysForLesson(CurriculumCatalog.FindLesson("fr-b1-l1")!, profile);
+        Assert.All(frKeys, k => Assert.StartsWith("fr:", k));
+        var outcome = progress.CompleteLesson("fr-b1-l1", 1.0, frKeys, Today);
+        Assert.True(outcome.Passed);
+        Assert.Equal(1, progress.CurrentStreak(Today));
+
+        // Tomorrow: French daily review is required, Mandarin daily review is NOT required!
+        var tomorrow = Today.AddDays(1);
+        Assert.True(progress.IsReviewRequired(tomorrow, CourseIds.French));
+        Assert.False(progress.IsReviewRequired(tomorrow, CourseIds.Mandarin));
+
+        // Can still start Mandarin lesson even when French review is due!
+        progress.EnsureCanStartLesson("b1-l1", tomorrow);
+        Assert.Throws<DomainException>(() => progress.EnsureCanStartLesson("fr-b1-l1", tomorrow));
+
+        // French daily review builds French steps only (no tones, no Mandarin) and clears French gate
+        var frReview = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, tomorrow, rng: new Random(2), course: CourseIds.French);
+        Assert.NotEmpty(frReview);
+        Assert.DoesNotContain(frReview, s => s.Type == "tone");
+        Assert.All(frReview, s => Assert.StartsWith("fr:", s.SrsKey!));
+
+        progress.CompleteDailyReview(frReview.Select(s => (s.SrsKey!, true, false)).ToList(), tomorrow, CourseIds.French);
+        Assert.False(progress.IsReviewRequired(tomorrow, CourseIds.French));
+        Assert.Equal(2, progress.CurrentStreak(tomorrow));
+    }
 }

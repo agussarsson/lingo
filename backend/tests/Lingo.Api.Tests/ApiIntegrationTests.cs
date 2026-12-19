@@ -393,4 +393,49 @@ public sealed class ApiIntegrationTests
         Assert.Contains("t=", header);
         Assert.Contains("k=", header);
     }
+
+    [Fact]
+    public async Task FrenchCourseEndpoints_IsolatePathWordsAndReviewsFromMandarin()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("fruser", "strongpass123"))).StatusCode);
+        var profile = new ProfileDto(
+            "Arvid", new DateOnly(1995, 4, 12), "male", "sweden", "Stockholm",
+            "programmer", ["reading", "music"], 1);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/profile", profile)).StatusCode);
+
+        // Fetch French path -> 8 blocks, fr-FR audio, fr-b1-l1 unlocked
+        var frPath = await client.GetFromJsonAsync<PathResponse>("/api/path?course=fr");
+        Assert.NotNull(frPath);
+        Assert.Equal("fr", frPath!.CourseId);
+        Assert.Equal("fr-FR", frPath.AudioLang);
+        Assert.Equal(8, frPath.Blocks.Count);
+        Assert.Equal("fr-b1-l1", frPath.NextLessonId);
+
+        // Start & complete Part 1 of fr-b1-l1
+        var frSession = await client.GetFromJsonAsync<SessionResponse>("/api/lessons/fr-b1-l1/session");
+        Assert.NotNull(frSession);
+        Assert.Equal("fr", frSession!.CourseId);
+        Assert.Equal("fr-FR", frSession.AudioLang);
+        Assert.DoesNotContain(frSession.Steps, s => s.Type == "tone");
+
+        var compRes = await client.PostAsJsonAsync("/api/lessons/fr-b1-l1/complete", new CompleteLessonRequest(1.0));
+        Assert.Equal(HttpStatusCode.OK, compRes.StatusCode);
+
+        // French words populated; Mandarin words remain empty!
+        var frWords = await client.GetFromJsonAsync<WordsResponse>("/api/words?course=fr");
+        var zhWords = await client.GetFromJsonAsync<WordsResponse>("/api/words?course=zh");
+        Assert.NotEmpty(frWords!.Words);
+        Assert.Equal("fr-FR", frWords.AudioLang);
+        Assert.Empty(zhWords!.Words);
+
+        // French cheat sheet returns fr-FR audioLang
+        var cheat = await client.GetFromJsonAsync<CheatSheetResponse>("/api/lessons/fr-b1-l1/cheatsheet");
+        Assert.Equal("fr", cheat!.CourseId);
+        Assert.Equal("fr-FR", cheat.AudioLang);
+        Assert.NotEmpty(cheat.Words);
+    }
 }

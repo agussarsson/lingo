@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import type { MeResponse } from '../../types';
 import { TopBar } from '../../components/Ui';
 import { getThemePreference, setThemePreference, type ThemePreference } from '../../lib/theme';
+import { getActiveCourse } from '../../lib/course';
 import { isIOSNonStandalone, isPushSupported, subscribeBrowserPush, unsubscribeBrowserPush } from '../../lib/push';
 
 const REMINDER_HOURS = [15, 16, 17, 18, 19, 20, 21, 22, 23];
@@ -19,8 +20,9 @@ const THEMES: { value: ThemePreference; label: string; Icon: LucideIcon }[] = [
 export function SettingsPage({ me }: { me: MeResponse }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const course = getActiveCourse();
   const { data: options } = useQuery({ queryKey: ['options'], queryFn: api.profileOptions });
-  const { data: stats } = useQuery({ queryKey: ['stats'], queryFn: api.stats });
+  const { data: stats } = useQuery({ queryKey: ['stats', course], queryFn: () => api.stats(course) });
   const { data: pushStatus, refetch: refetchPush } = useQuery({ queryKey: ['pushStatus'], queryFn: api.pushStatus });
   const p = me.profile!;
 

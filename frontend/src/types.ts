@@ -1,3 +1,6 @@
+export type CourseId = 'zh' | 'fr';
+export type AudioLang = 'zh-CN' | 'fr-FR';
+
 export interface ProfileDto {
   firstName: string;
   birthday: string; // YYYY-MM-DD
@@ -76,6 +79,8 @@ export interface PathResponse {
   nextLessonTitle: string | null;
   nextLessonKind: string | null;
   blocks: BlockDto[];
+  courseId?: CourseId;
+  audioLang?: AudioLang;
 }
 
 export interface ResolvedItem {
@@ -139,8 +144,21 @@ export interface DialogueData {
   turns: DialogueTurnStep[];
 }
 
+export interface FillBlankData {
+  id: string;
+  promptBefore: string;
+  promptAfter: string;
+  blankAnswer: string;
+  cue: string;
+  english: string;
+  fullText: string;
+  note?: string | null;
+  typed: boolean;
+  options?: string[] | null;
+}
+
 export interface SessionStep {
-  type: 'intro' | 'tip' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'typePinyinSentence' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue';
+  type: 'intro' | 'tip' | 'learnWord' | 'learnSentence' | 'mcMeaning' | 'mcPinyin' | 'listenMeaning' | 'typePinyin' | 'typePinyinSentence' | 'tone' | 'mcSentence' | 'match' | 'build' | 'dialogue' | 'fillBlank';
   phase: 'warmup' | 'learn' | 'practice' | 'test' | 'review';
   graded: boolean;
   srsKey?: string | null;
@@ -156,6 +174,7 @@ export interface SessionStep {
   tiles?: WordTile[] | null;
   expectedOrder?: string[] | null;
   dialogue?: DialogueData | null;
+  fillBlank?: FillBlankData | null;
 }
 
 export interface SavedSessionDto {
@@ -177,6 +196,8 @@ export interface SessionResponse {
   steps: SessionStep[];
   part?: number;
   totalParts?: number;
+  courseId?: CourseId;
+  audioLang?: AudioLang;
 }
 
 export interface CompleteLessonResponse {
@@ -210,6 +231,8 @@ export interface CheatSheetResponse {
   words: ResolvedItem[];
   sentences: ResolvedSentence[];
   tips: LessonTip[];
+  courseId?: CourseId;
+  audioLang?: AudioLang;
 }
 
 export interface LearnedWordDto {
@@ -234,4 +257,5 @@ export interface StatsResponse {
   weakWords: number;
   currentStreak: number;
   xp: number;
+  courseId?: CourseId;
 }

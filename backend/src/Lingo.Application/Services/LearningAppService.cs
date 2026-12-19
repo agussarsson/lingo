@@ -68,8 +68,14 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         return profile.TimeZoneId;
     }
 
-    public async Task<PathResponse> GetPathAsync(Guid userId, CancellationToken ct = default)
+    public async Task<PathResponse> GetPathAsync(Guid userId, string? course = null, CancellationToken ct = default)
     {
+        var courseId = CourseIds.Normalize(course);
+        var audioLang = CourseIds.AudioLang(courseId);
+        var courseBlocks = CurriculumCatalog.BlocksFor(courseId);
+        var courseLessons = CurriculumCatalog.LessonsFor(courseId);
+        var reviewKey = CourseIds.ReviewSessionKey(courseId);
+
         var profile = await RequireProfileAsync(userId, ct);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var activeSessions = (await repo.GetActiveSessionsAsync(userId, ct))
@@ -77,9 +83,9 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         var today = clock.TodayIn(profile.TimeZoneId);
 
         var completionMap = progress.Completions.ToDictionary(c => c.LessonId);
-        var nextLesson = CurriculumCatalog.Lessons.FirstOrDefault(l => !progress.IsLessonCompleted(l.Id));
+        var nextLesson = courseLessons.FirstOrDefault(l => !progress.IsLessonCompleted(l.Id));
 
-        var blocks = CurriculumCatalog.Blocks.Select(block =>
+        var blocks = courseBlocks.Select(block =>
         {
             if (block.ComingSoon)
             {
@@ -116,22 +122,24 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             Xp: progress.Xp,
             DailyGoal: profile.DailyGoal,
             LessonsToday: progress.LessonsCompletedToday(today),
-            DueReviewCount: progress.DueReviewItems(today).Count,
-            ReviewRequired: progress.IsReviewRequired(today),
-            ReviewedToday: progress.LastReviewDate == today,
-            Block1Complete: progress.IsLessonCompleted("b1-l11"),
-            WeakWordCount: progress.DueWeakWordItems(today).Count,
-            HasPausedReview: activeSessions.ContainsKey("__review__"),
+            DueReviewCount: progress.DueReviewItems(today, courseId).Count,
+            ReviewRequired: progress.IsReviewRequired(today, courseId),
+            ReviewedToday: progress.LastReviewDateFor(courseId) == today,
+            Block1Complete: courseId == CourseIds.Mandarin && progress.IsLessonCompleted("b1-l11"),
+            WeakWordCount: progress.DueWeakWordItems(today, courseId).Count,
+            HasPausedReview: activeSessions.ContainsKey(reviewKey),
             NextLessonId: nextLesson?.Id,
             NextLessonTitle: nextLesson?.Title,
             NextLessonKind: nextLesson?.Kind.ToString().ToLowerInvariant(),
-            Blocks: blocks);
+            Blocks: blocks,
+            CourseId: courseId,
+            AudioLang: audioLang);
     }
 
     public async Task<SessionResponse> StartLessonAsync(Guid userId, string lessonId, bool testOnly, CancellationToken ct = default)
     {
         var profile = await RequireProfileAsync(userId, ct);
-        var idx = CurriculumCatalog.FindLessonIndex(lessonId);
+        var idx = CurriculumCatalog.FindCourseLessonIndex(lessonId, out var courseId);
         if (idx < 0)
             throw new DomainException("lesson_not_found", $"Lesson '{lessonId}' does not exist.");
 
@@ -139,13 +147,15 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
         var today = clock.TodayIn(profile.TimeZoneId);
         progress.EnsureCanStartLesson(lessonId, today);
 
-        var lesson = CurriculumCatalog.Lessons[idx];
+        var lesson = CurriculumCatalog.LessonsFor(courseId)[idx];
         var partsDone = progress.PartsCompletedFor(lessonId);
         var part = partsDone < lesson.TotalParts ? partsDone + 1 : lesson.TotalParts;
-        var dueWeakKeys = progress.DueWeakWordItems(today).Select(r => r.ItemKey).ToList();
-        var refreshKeys = progress.OlderRefreshWordItems().Select(r => r.ItemKey).ToList();
-        var steps = LessonSessionGenerator.BuildLessonSteps(idx, profile, testOnly, dueWeakKeys, refreshKeys, part: part);
-        return new SessionResponse(lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps, part, lesson.TotalParts);
+        var dueWeakKeys = progress.DueWeakWordItems(today, courseId).Select(r => r.ItemKey).ToList();
+        var refreshKeys = progress.OlderRefreshWordItems(course: courseId).Select(r => r.ItemKey).ToList();
+        var steps = LessonSessionGenerator.BuildLessonSteps(lessonId, profile, testOnly, dueWeakKeys, refreshKeys, part: part);
+        return new SessionResponse(
+            lesson.Title, "lesson", lesson.Id, lesson.IsIntroSummary, steps, part, lesson.TotalParts,
+            courseId, CourseIds.AudioLang(courseId));
     }
 
     public async Task<CompleteLessonResponse> CompleteLessonAsync(
@@ -179,27 +189,32 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             lesson.IsIntroSummary, content.NewItems, outcome.PartsCompleted, outcome.TotalParts);
     }
 
-    public async Task<SessionResponse> StartDailyReviewAsync(Guid userId, CancellationToken ct = default)
+    public async Task<SessionResponse> StartDailyReviewAsync(Guid userId, string? course = null, CancellationToken ct = default)
     {
+        var courseId = CourseIds.Normalize(course);
         var profile = await RequireProfileAsync(userId, ct);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var today = clock.TodayIn(profile.TimeZoneId);
-        var steps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, today);
-        return new SessionResponse("Daily review", "review", null, false, steps);
+        var steps = LessonSessionGenerator.BuildDailyReviewSteps(profile, progress, today, course: courseId);
+        return new SessionResponse(
+            courseId == CourseIds.French ? "French daily review" : "Daily review",
+            "review", null, false, steps, 1, 1, courseId, CourseIds.AudioLang(courseId));
     }
 
     public async Task<CompleteReviewResponse> CompleteDailyReviewAsync(
-        Guid userId, CompleteReviewRequest req, CancellationToken ct = default)
+        Guid userId, CompleteReviewRequest req, string? course = null, CancellationToken ct = default)
     {
+        var courseId = CourseIds.Normalize(course);
         var profile = await repo.GetProfileAsync(userId, ct);
         var today = clock.TodayIn(profile?.TimeZoneId);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var outcome = progress.CompleteDailyReview(
             req.Answers.Select(a => (a.SrsKey, a.Correct, a.IsToneOnly)).ToList(),
-            today);
+            today,
+            courseId);
         if (req.ExtraMeaningMissedKeys is { Count: > 0 })
             progress.RecordMeaningSignals(req.ExtraMeaningMissedKeys, [], today);
-        await repo.DeleteActiveSessionAsync(userId, "__review__", ct);
+        await repo.DeleteActiveSessionAsync(userId, CourseIds.ReviewSessionKey(courseId), ct);
         await repo.SaveChangesAsync(ct);
         return new CompleteReviewResponse(outcome.CorrectCount, outcome.TotalCount, outcome.XpEarned);
     }
@@ -256,6 +271,7 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             ? content.NewItems
             : content.ReviewItems;
 
+        var courseId = lesson.CourseId;
         return new CheatSheetResponse(
             lesson.Id,
             lesson.Title,
@@ -263,21 +279,26 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             progress.IsLessonCompleted(lessonId),
             words,
             content.Sentences,
-            lesson.Tips ?? []);
+            lesson.Tips ?? [],
+            courseId,
+            CourseIds.AudioLang(courseId));
     }
 
-    public async Task<WordsResponse> GetLearnedWordsAsync(Guid userId, CancellationToken ct = default)
+    public async Task<WordsResponse> GetLearnedWordsAsync(Guid userId, string? course = null, CancellationToken ct = default)
     {
+        var courseId = CourseIds.Normalize(course);
         var profile = await RequireProfileAsync(userId, ct);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var reviewMap = progress.ReviewItems
-            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal))
-            .ToDictionary(r => r.ItemKey[2..]);
+            .Where(r => CourseIds.IsWordKeyForCourse(r.ItemKey, courseId))
+            .Select(r => (Id: CourseIds.ExtractWordItemId(r.ItemKey), Item: r))
+            .Where(x => x.Id is not null)
+            .ToDictionary(x => x.Id!, x => x.Item);
 
         var seen = new HashSet<string>();
         var list = new List<LearnedWordDto>();
 
-        foreach (var lesson in CurriculumCatalog.Lessons)
+        foreach (var lesson in CurriculumCatalog.LessonsFor(courseId))
         {
             if (progress.PartsCompletedFor(lesson.Id) == 0) continue;
             var content = LessonSessionGenerator.ResolveLessonContent(lesson, profile);
@@ -300,26 +321,29 @@ public sealed class LearningAppService(ILearnerRepository repo, IClock clock)
             }
         }
 
-        return new WordsResponse(list);
+        return new WordsResponse(list, courseId, CourseIds.AudioLang(courseId));
     }
 
-    public async Task<StatsResponse> GetStatsAsync(Guid userId, CancellationToken ct = default)
+    public async Task<StatsResponse> GetStatsAsync(Guid userId, string? course = null, CancellationToken ct = default)
     {
+        var courseId = CourseIds.Normalize(course);
+        var courseLessons = CurriculumCatalog.LessonsFor(courseId);
         var profile = await repo.GetProfileAsync(userId, ct);
         var today = clock.TodayIn(profile?.TimeZoneId);
         var progress = await repo.GetOrCreateProgressAsync(userId, ct);
         var wordReviews = progress.ReviewItems
-            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal))
+            .Where(r => CourseIds.IsWordKeyForCourse(r.ItemKey, courseId))
             .ToList();
 
         return new StatsResponse(
-            LessonsCompleted: CurriculumCatalog.Lessons.Count(l => progress.IsLessonCompleted(l.Id)),
-            TotalLessons: CurriculumCatalog.Lessons.Count,
+            LessonsCompleted: courseLessons.Count(l => progress.IsLessonCompleted(l.Id)),
+            TotalLessons: courseLessons.Count,
             WordsLearned: wordReviews.Count,
             WordsMastered: wordReviews.Count(r => r.LeitnerBox >= 4 && r.WeakLevel == 0),
             WeakWords: wordReviews.Count(r => r.WeakLevel > 0),
             CurrentStreak: progress.CurrentStreak(today),
-            Xp: progress.Xp);
+            Xp: progress.Xp,
+            CourseId: courseId);
     }
 
     public async Task ResetProgressAsync(Guid userId, CancellationToken ct = default)

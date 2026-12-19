@@ -58,6 +58,8 @@ public static partial class PersonalizationService
 
         return kind switch
         {
+            "fr" when FrenchVocabLibrary.Core.TryGetValue(key, out var fv) =>
+                new(id, kind, fv.Pinyin, fv.Hanzi, fv.English, fv.English, false, false, fv.Note),
             "core" when VocabLibrary.Core.TryGetValue(key, out var v) =>
                 new(id, kind, v.Pinyin, v.Hanzi, v.English, v.English, false, false, v.Note),
             "country" when VocabLibrary.Countries.TryGetValue(key, out var c) =>
@@ -185,7 +187,7 @@ public static partial class PersonalizationService
                 ? char.ToUpperInvariant(t.Pinyin[0]) + t.Pinyin[1..]
                 : t.Pinyin;
             capitalise = false;
-            if (sb.Length > 0) sb.Append(' ');
+            if (sb.Length > 0 && sb[^1] is not ('\'' or '’')) sb.Append(' ');
             sb.Append(word);
         }
         return sb.ToString();
@@ -193,29 +195,32 @@ public static partial class PersonalizationService
 
     public static ResolvedSentence? ResolveSentence(SentenceTemplate template, LearnerProfile profile)
     {
+        var isFrench = template.Id.StartsWith("fr-", StringComparison.Ordinal);
         var tokens = new List<ResolvedToken>(template.Tokens.Count);
         foreach (var t in template.Tokens)
         {
             if (PunctHanzi.TryGetValue(t.Ref, out var punctH))
             {
-                tokens.Add(new(null, t.Ref, punctH, null, IsPunctuation: true, Personal: false));
+                tokens.Add(new(null, t.Ref, isFrench ? t.Ref : punctH, null, IsPunctuation: true, Personal: false));
                 continue;
             }
             var id = ResolveRef(t.Ref, profile);
             var item = id is not null ? GetItem(id, profile) : null;
             if (item is null) return null;
+            if (item.Kind == "fr") isFrench = true;
             tokens.Add(new(item.Id, t.PinyinOverride ?? item.Pinyin, item.Hanzi, item.English, IsPunctuation: false, item.Personal));
         }
 
         var words = tokens.Where(t => !t.IsPunctuation).ToList();
+        var formatted = FormatPinyin(tokens);
         return new ResolvedSentence(
             template.Id,
             tokens,
             words,
             FillTemplate(template.EnglishTemplate, profile) ?? string.Empty,
             FillTemplate(template.LiteralTemplate, profile),
-            FormatPinyin(tokens),
-            string.Concat(tokens.Select(t => t.Hanzi)),
+            formatted,
+            isFrench ? formatted : string.Concat(tokens.Select(t => t.Hanzi)),
             tokens.Any(t => t.Personal));
     }
 
@@ -247,6 +252,14 @@ public static partial class PersonalizationService
 
     public static List<ResolvedItem> AllCoreItems(LearnerProfile profile) =>
         VocabLibrary.Core.Keys.Select(k => GetItem(k, profile)!).ToList();
+
+    public static List<ResolvedItem> AllFrenchCoreItems(LearnerProfile profile) =>
+        FrenchVocabLibrary.Core.Keys.Select(k => GetItem($"fr:{k}", profile)!).ToList();
+
+    public static List<ResolvedItem> AllCoreItemsForCourse(string course, LearnerProfile profile) =>
+        CourseIds.Normalize(course) == CourseIds.French
+            ? AllFrenchCoreItems(profile)
+            : AllCoreItems(profile);
 
     public static List<ResolvedSentence> IntroductionLines(LearnerProfile profile)
     {

@@ -20,6 +20,18 @@ public sealed record DialogueData(
     string Title,
     IReadOnlyList<DialogueTurnStep> Turns);
 
+public sealed record FillBlankData(
+    string Id,
+    string PromptBefore,
+    string PromptAfter,
+    string BlankAnswer,
+    string Cue,
+    string English,
+    string FullText,
+    string? Note,
+    bool Typed,
+    IReadOnlyList<string>? Options = null);
+
 public sealed record SessionStep(
     string Type,
     string Phase,
@@ -36,7 +48,8 @@ public sealed record SessionStep(
     IReadOnlyList<MatchPair>? Pairs = null,
     IReadOnlyList<WordTile>? Tiles = null,
     IReadOnlyList<string>? ExpectedOrder = null,
-    DialogueData? Dialogue = null);
+    DialogueData? Dialogue = null,
+    FillBlankData? FillBlank = null);
 
 public sealed record LessonContent(
     IReadOnlyList<ResolvedItem> NewItems,
@@ -48,8 +61,15 @@ public sealed record LessonContent(
 /// </summary>
 public static class LessonSessionGenerator
 {
-    public static string WordKey(ResolvedItem item) => $"w:{item.Id}";
-    public static string SentenceKey(ResolvedSentence sentence) => $"s:{sentence.Id}";
+    public static string WordKey(ResolvedItem item) =>
+        item.Id.StartsWith("fr:", StringComparison.Ordinal)
+            ? $"fr:w:{item.Id[3..]}"
+            : $"w:{item.Id}";
+
+    public static string SentenceKey(ResolvedSentence sentence) =>
+        sentence.Id.StartsWith("fr-", StringComparison.Ordinal)
+            ? $"fr:s:{sentence.Id}"
+            : $"s:{sentence.Id}";
 
     public static LessonContent ResolveLessonContent(LessonDefinition lesson, LearnerProfile profile)
     {
@@ -82,12 +102,13 @@ public static class LessonSessionGenerator
             .ToList();
     }
 
-    public static List<ResolvedItem> KnownPool(int upToIndex, LearnerProfile profile)
+    public static List<ResolvedItem> KnownPool(int upToIndex, LearnerProfile profile, string course = CourseIds.Mandarin)
     {
+        var lessons = CurriculumCatalog.LessonsFor(course);
         var ids = new HashSet<string>();
-        for (var i = 0; i <= upToIndex && i < CurriculumCatalog.Lessons.Count; i++)
+        for (var i = 0; i <= upToIndex && i < lessons.Count; i++)
         {
-            var l = CurriculumCatalog.Lessons[i];
+            var l = lessons[i];
             foreach (var r in l.NewWords.Concat(l.ReviewWords))
             {
                 var id = PersonalizationService.ResolveRef(r, profile);
@@ -101,7 +122,7 @@ public static class LessonSessionGenerator
     }
 
     public static List<SessionStep> BuildLessonSteps(
-        int lessonIndex,
+        string lessonId,
         LearnerProfile profile,
         bool testOnly = false,
         IReadOnlyList<string>? dueWeakWordKeys = null,
@@ -109,12 +130,41 @@ public static class LessonSessionGenerator
         Random? rng = null,
         int part = 1)
     {
+        var idx = CurriculumCatalog.FindCourseLessonIndex(lessonId, out var course);
+        if (idx < 0)
+            throw new ArgumentOutOfRangeException(nameof(lessonId), $"Unknown lesson '{lessonId}'.");
+        return BuildLessonStepsForCourse(course, idx, profile, testOnly, dueWeakWordKeys, refreshWordKeys, rng, part);
+    }
+
+    public static List<SessionStep> BuildLessonSteps(
+        int lessonIndex,
+        LearnerProfile profile,
+        bool testOnly = false,
+        IReadOnlyList<string>? dueWeakWordKeys = null,
+        IReadOnlyList<string>? refreshWordKeys = null,
+        Random? rng = null,
+        int part = 1) =>
+        BuildLessonStepsForCourse(CourseIds.Mandarin, lessonIndex, profile, testOnly, dueWeakWordKeys, refreshWordKeys, rng, part);
+
+    private static List<SessionStep> BuildLessonStepsForCourse(
+        string course,
+        int lessonIndex,
+        LearnerProfile profile,
+        bool testOnly,
+        IReadOnlyList<string>? dueWeakWordKeys,
+        IReadOnlyList<string>? refreshWordKeys,
+        Random? rng,
+        int part)
+    {
         rng ??= Random.Shared;
-        var lesson = CurriculumCatalog.Lessons[lessonIndex];
+        var isFrench = CourseIds.Normalize(course) == CourseIds.French;
+        var lessons = CurriculumCatalog.LessonsFor(course);
+        var lesson = lessons[lessonIndex];
         part = Math.Clamp(part, 1, lesson.TotalParts);
         var (newItems, reviewItems, sentences) = ResolveLessonContent(lesson, profile);
-        var pool = KnownPool(lessonIndex, profile);
+        var pool = KnownPool(lessonIndex, profile, course);
         var quizNew = newItems.Where(i => !i.NoQuiz).ToList();
+        var fillBlanks = lesson.FillBlanks ?? [];
 
         var steps = new List<SessionStep>();
         void Add(SessionStep? step) { if (step is not null) steps.Add(step); }
@@ -125,8 +175,10 @@ public static class LessonSessionGenerator
             var newIds = newItems.Select(i => i.Id).ToHashSet();
             var lessonIds = newIds.Concat(reviewItems.Select(i => i.Id)).ToHashSet();
             var weakItems = (dueWeakWordKeys ?? [])
-                .Where(k => k.StartsWith("w:", StringComparison.Ordinal))
-                .Select(k => PersonalizationService.GetItem(k[2..], profile))
+                .Where(k => CourseIds.IsWordKeyForCourse(k, course))
+                .Select(CourseIds.ExtractWordItemId)
+                .Where(id => id is not null)
+                .Select(id => PersonalizationService.GetItem(id!, profile))
                 .Where(i => i is not null && !i.NoQuiz && !newIds.Contains(i.Id))
                 .Cast<ResolvedItem>()
                 .DistinctBy(i => i.Id)
@@ -135,8 +187,10 @@ public static class LessonSessionGenerator
 
             var weakIds = weakItems.Select(i => i.Id).ToHashSet();
             var refreshItems = (refreshWordKeys ?? [])
-                .Where(k => k.StartsWith("w:", StringComparison.Ordinal))
-                .Select(k => PersonalizationService.GetItem(k[2..], profile))
+                .Where(k => CourseIds.IsWordKeyForCourse(k, course))
+                .Select(CourseIds.ExtractWordItemId)
+                .Where(id => id is not null)
+                .Select(id => PersonalizationService.GetItem(id!, profile))
                 .Where(i => i is not null && !i.NoQuiz && !lessonIds.Contains(i.Id) && !weakIds.Contains(i.Id))
                 .Cast<ResolvedItem>()
                 .DistinctBy(i => i.Id)
@@ -154,14 +208,14 @@ public static class LessonSessionGenerator
                 foreach (var w in warmupItems)
                 {
                     Add(rng.Next(2) == 0
-                        ? McMeaning("warmup", w, pool, profile, rng)
-                        : McPinyin("warmup", w, pool, profile, rng));
+                        ? McMeaning("warmup", w, pool, profile, rng, course)
+                        : McPinyin("warmup", w, pool, profile, rng, course));
                 }
             }
         }
 
         // Part 2 (Drill) and Mastery Part (Part 3 on 3-part pods, Part 2 on 2-part pods):
-        // skip the new-word intro wall and focus heavily on sentence repetition, Pinyin -> English & typed pinyin!
+        // skip the new-word intro wall and focus heavily on sentence repetition, Target -> English & typed recall!
         if (part >= 2)
         {
             var isMastery = part >= lesson.TotalParts;
@@ -170,8 +224,9 @@ public static class LessonSessionGenerator
                 rng);
             var sentenceDistractors = sentences.Count >= 3
                 ? sentences
-                : KnownSentencesPool(lessonIndex, profile);
-            var shortSentences = Shuffle(sentences.Where(s => s.Words.Count is >= 2 and <= 5).ToList(), rng);
+                : KnownSentencesPool(lessonIndex, profile, course);
+            var maxTypedWords = isFrench ? 7 : 5;
+            var shortSentences = Shuffle(sentences.Where(s => s.Words.Count >= 2 && s.Words.Count <= maxTypedWords).ToList(), rng);
             var testPoolPart = new List<SessionStep>();
 
             if (!testOnly)
@@ -179,17 +234,23 @@ public static class LessonSessionGenerator
                 if (isMastery)
                 {
                     Add(Intro("practice", "🔥", $"Part {part} of {lesson.TotalParts} · Mastery",
-                        "Active recall: type pinyin, translate Mandarin to English, and nail the sentences."));
+                        isFrench
+                            ? "Active recall: type French, conjugate in context, and nail the sentences."
+                            : "Active recall: type pinyin, translate Mandarin to English, and nail the sentences."));
 
-                    // Heavy active recall on topic words: typed pinyin + Pinyin->English + listening
+                    // Heavy active recall on topic words: typed target + Target->English + listening
                     foreach (var w in topicWords.Take(3))
                         Add(TypePinyin("practice", w));
                     foreach (var w in Shuffle(topicWords, rng).Take(2))
-                        Add(McMeaning("practice", w, pool, profile, rng));
+                        Add(McMeaning("practice", w, pool, profile, rng, course));
                     if (topicWords.Count > 0)
-                        Add(ListenMeaning("practice", topicWords[rng.Next(topicWords.Count)], pool, profile, rng));
+                        Add(ListenMeaning("practice", topicWords[rng.Next(topicWords.Count)], pool, profile, rng, course));
 
-                    // Sentences: typed pinyin on up to 2 short sentences + build + Pinyin->English
+                    // Grammar fill-in-the-blank in typed mode for mastery!
+                    foreach (var fb in Shuffle(fillBlanks, rng).Take(3))
+                        Add(FillBlank("practice", fb, typed: true, rng));
+
+                    // Sentences: typed target on up to 2 short sentences + build + Target->English
                     var typedIds = shortSentences.Take(2).Select(s => s.Id).ToHashSet();
                     foreach (var s in shortSentences.Take(2))
                         Add(TypePinyinSentence("practice", s));
@@ -207,14 +268,19 @@ public static class LessonSessionGenerator
                 else
                 {
                     Add(Intro("practice", "⚡", $"Part {part} of {lesson.TotalParts} · Drill",
-                        "Translate Mandarin to English, type pinyin, and drill the sentences."));
+                        isFrench
+                            ? "Translate French to English, type words, and drill grammar in context."
+                            : "Translate Mandarin to English, type pinyin, and drill the sentences."));
 
                     foreach (var w in topicWords.Take(3))
-                        Add(McMeaning("practice", w, pool, profile, rng));
+                        Add(McMeaning("practice", w, pool, profile, rng, course));
                     foreach (var w in Shuffle(topicWords, rng).Take(2))
                         Add(TypePinyin("practice", w));
                     if (topicWords.Count > 0)
-                        Add(ListenMeaning("practice", topicWords[0], pool, profile, rng));
+                        Add(ListenMeaning("practice", topicWords[0], pool, profile, rng, course));
+
+                    foreach (var fb in Shuffle(fillBlanks, rng).Take(3))
+                        Add(FillBlank("practice", fb, typed: false, rng));
 
                     foreach (var s in Shuffle(sentences, rng).Take(4))
                         Add(BuildSentence("practice", s, pool, rng));
@@ -225,7 +291,7 @@ public static class LessonSessionGenerator
                 }
             }
 
-            // Focused test for Part 2 & Mastery Part: typed pinyin + Pinyin->English + sentence recall
+            // Focused test for Part 2 & Mastery Part: typed target + Target->English + grammar + sentence recall
             var testWords = Shuffle(topicWords, rng);
             if (isMastery)
             {
@@ -233,8 +299,10 @@ public static class LessonSessionGenerator
                     testPoolPart.Add(TypePinyin("test", w));
                 if (shortSentences.Count > 0)
                     testPoolPart.Add(TypePinyinSentence("test", shortSentences[0]));
+                if (fillBlanks.Count > 0)
+                    testPoolPart.Add(FillBlank("test", Shuffle(fillBlanks, rng)[0], typed: true, rng));
                 if (testWords.Count > 2)
-                    testPoolPart.Add(McMeaning("test", testWords[2], pool, profile, rng));
+                    testPoolPart.Add(McMeaning("test", testWords[2], pool, profile, rng, course));
                 foreach (var s in Shuffle(sentences, rng).Take(2))
                 {
                     var mc = McSentence("test", s, sentenceDistractors.Where(o => o.Id != s.Id).ToList(), rng);
@@ -244,9 +312,11 @@ public static class LessonSessionGenerator
             else
             {
                 foreach (var w in testWords.Take(2))
-                    testPoolPart.Add(McMeaning("test", w, pool, profile, rng));
+                    testPoolPart.Add(McMeaning("test", w, pool, profile, rng, course));
                 if (testWords.Count > 2)
                     testPoolPart.Add(TypePinyin("test", testWords[2]));
+                if (fillBlanks.Count > 0)
+                    testPoolPart.Add(FillBlank("test", Shuffle(fillBlanks, rng)[0], typed: false, rng));
                 foreach (var s in Shuffle(sentences, rng).Take(2))
                     testPoolPart.Add(BuildSentence("test", s, pool, rng));
                 var mcTarget = Shuffle(sentences, rng).FirstOrDefault();
@@ -276,7 +346,7 @@ public static class LessonSessionGenerator
                 foreach (var item in group)
                     Add(new SessionStep("learnWord", "learn", false, Item: item));
                 foreach (var item in group.Where(i => !i.NoQuiz))
-                    Add(McMeaning("learn", item, pool, profile, rng));
+                    Add(McMeaning("learn", item, pool, profile, rng, course));
             }
         }
 
@@ -285,27 +355,35 @@ public static class LessonSessionGenerator
         {
             if (!testOnly)
             {
-                Add(Intro("practice", "💪", "Practice", "Match, listen for tones and recall the words."));
+                Add(Intro("practice", "💪", "Practice",
+                    isFrench
+                        ? "Match, listen, practice grammar and recall the expressions."
+                        : "Match, listen for tones and recall the words."));
                 Add(MatchPairs("practice", Shuffle(quizNew, rng)));
-                foreach (var item in Shuffle(quizNew, rng))
-                    Add(ToneQuiz("practice", item, rng));
+                if (!isFrench)
+                {
+                    foreach (var item in Shuffle(quizNew, rng))
+                        Add(ToneQuiz("practice", item, rng));
+                }
                 var recallOrder = Shuffle(quizNew, rng);
                 for (var ri = 0; ri < recallOrder.Count; ri++)
                 {
                     var item = recallOrder[ri];
-                    // Mix in 1 listening-only check and (from lesson 2+) 1 tone-optional typed pinyin check
+                    // Mix in 1 listening-only check and 1 typed check
                     if (ri == 0)
-                        Add(ListenMeaning("practice", item, pool, profile, rng));
-                    else if (ri == 1 && lessonIndex >= 1)
+                        Add(ListenMeaning("practice", item, pool, profile, rng, course));
+                    else if (ri == 1 && (lessonIndex >= 1 || isFrench))
                         Add(TypePinyin("practice", item));
                     else
-                        Add(McPinyin("practice", item, pool, profile, rng));
+                        Add(McPinyin("practice", item, pool, profile, rng, course));
                 }
                 if (lesson.Tips is { Count: > 0 })
                 {
                     foreach (var tip in lesson.Tips)
                         Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
                 }
+                foreach (var fb in fillBlanks)
+                    Add(FillBlank("practice", fb, typed: false, rng));
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
@@ -316,12 +394,21 @@ public static class LessonSessionGenerator
             for (var wi = 0; wi < quizNew.Count; wi++)
             {
                 var item = quizNew[wi];
-                testPool.Add(McPinyin("test", item, pool, profile, rng));
-                // Mix Pinyin → English (mcMeaning) and Tone recognition so every Words test checks both directions
-                testPool.Add(wi % 2 == 0
-                    ? McMeaning("test", item, pool, profile, rng)
-                    : (ToneQuiz("test", item, rng) ?? McMeaning("test", item, pool, profile, rng)));
+                testPool.Add(McPinyin("test", item, pool, profile, rng, course));
+                // Mix Target -> English (mcMeaning) and (for Mandarin) Tone recognition
+                if (!isFrench)
+                {
+                    testPool.Add(wi % 2 == 0
+                        ? McMeaning("test", item, pool, profile, rng, course)
+                        : (ToneQuiz("test", item, rng) ?? McMeaning("test", item, pool, profile, rng, course)));
+                }
+                else
+                {
+                    testPool.Add(McMeaning("test", item, pool, profile, rng, course));
+                }
             }
+            foreach (var fb in Shuffle(fillBlanks, rng).Take(2))
+                testPool.Add(FillBlank("test", fb, typed: false, rng));
             foreach (var s in sentences)
                 testPool.Add(BuildSentence("test", s, pool, rng));
         }
@@ -334,17 +421,19 @@ public static class LessonSessionGenerator
                     "Warm up the words, then dive into fresh sentences."));
                 Add(MatchPairs("practice", Shuffle(reviewItems, rng)));
                 if (quizRev.Count > 0)
-                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng));
-                if (quizRev.Count > 1 && lessonIndex >= 1)
+                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng, course));
+                if (quizRev.Count > 1 && (lessonIndex >= 1 || isFrench))
                     Add(TypePinyin("practice", quizRev[1]));
                 if (quizRev.Count > 2)
-                    Add(McPinyin("practice", quizRev[2], pool, profile, rng));
+                    Add(McPinyin("practice", quizRev[2], pool, profile, rng, course));
 
                 if (lesson.Tips is { Count: > 0 })
                 {
                     foreach (var tip in lesson.Tips)
                         Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
                 }
+                foreach (var fb in fillBlanks)
+                    Add(FillBlank("practice", fb, typed: false, rng));
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
@@ -359,9 +448,11 @@ public static class LessonSessionGenerator
                 }
             }
 
-            // Brisk 4–5 question test: build up to 3 sentences + 1 sentence recognition + 1 word recall
+            // Brisk 4–5 question test: build sentences + grammar fillBlank + sentence recognition + word recall
             foreach (var s in Shuffle(sentences, rng).Take(3))
                 testPool.Add(BuildSentence("test", s, pool, rng));
+            foreach (var fb in Shuffle(fillBlanks, rng).Take(1))
+                testPool.Add(FillBlank("test", fb, typed: false, rng));
             var testSent = Shuffle(sentences, rng).FirstOrDefault();
             if (testSent is not null)
             {
@@ -369,7 +460,7 @@ public static class LessonSessionGenerator
                 if (ex is not null) testPool.Add(ex);
             }
             if (quizRev.Count > 0)
-                testPool.Add(McPinyin("test", quizRev[0], pool, profile, rng));
+                testPool.Add(McPinyin("test", quizRev[0], pool, profile, rng, course));
         }
         else
         {
@@ -383,6 +474,8 @@ public static class LessonSessionGenerator
                     foreach (var tip in lesson.Tips)
                         Add(new SessionStep("tip", "practice", false, Title: tip.Title, Text: tip.Body, Answer: tip.Example));
                 }
+                foreach (var fb in fillBlanks)
+                    Add(FillBlank("practice", fb, typed: false, rng));
                 foreach (var s in sentences)
                 {
                     Add(new SessionStep("learnSentence", "practice", false, Sentence: s));
@@ -390,11 +483,11 @@ public static class LessonSessionGenerator
                 }
                 foreach (var s in Shuffle(sentences, rng))
                     Add(McSentence("practice", s, sentences.Where(o => o.Id != s.Id).ToList(), rng));
-                // Mix in 1 listening-only & 1 typed pinyin recall on review words
+                // Mix in 1 listening-only & 1 typed recall on review words
                 var quizRev = Shuffle(reviewItems.Where(i => !i.NoQuiz).ToList(), rng);
                 if (quizRev.Count > 0)
-                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng));
-                if (quizRev.Count > 1 && lessonIndex >= 1)
+                    Add(ListenMeaning("practice", quizRev[0], pool, profile, rng, course));
+                if (quizRev.Count > 1 && (lessonIndex >= 1 || isFrench))
                     Add(TypePinyin("practice", quizRev[1]));
                 if (lesson.Dialogues is { Count: > 0 })
                 {
@@ -405,8 +498,10 @@ public static class LessonSessionGenerator
 
             foreach (var s in sentences)
                 testPool.Add(BuildSentence("test", s, pool, rng));
+            foreach (var fb in Shuffle(fillBlanks, rng).Take(2))
+                testPool.Add(FillBlank("test", fb, typed: false, rng));
             foreach (var item in quizNew)
-                testPool.Add(McPinyin("test", item, pool, profile, rng));
+                testPool.Add(McPinyin("test", item, pool, profile, rng, course));
             foreach (var s in Shuffle(sentences, rng).Take(2))
             {
                 var ex = McSentence("test", s, sentences.Where(o => o.Id != s.Id).ToList(), rng);
@@ -430,38 +525,45 @@ public static class LessonSessionGenerator
         LearnerProgress progress,
         DateOnly today,
         int maxSteps = 12,
-        Random? rng = null)
+        Random? rng = null,
+        string course = CourseIds.Mandarin)
     {
         rng ??= Random.Shared;
+        var isFrench = CourseIds.Normalize(course) == CourseIds.French;
+        var lessons = CurriculumCatalog.LessonsFor(course);
         var lastCompleted = -1;
-        for (var i = 0; i < CurriculumCatalog.Lessons.Count; i++)
+        for (var i = 0; i < lessons.Count; i++)
         {
-            if (progress.PartsCompletedFor(CurriculumCatalog.Lessons[i].Id) > 0)
+            if (progress.PartsCompletedFor(lessons[i].Id) > 0)
                 lastCompleted = i;
         }
-        var pool = KnownPool(Math.Max(lastCompleted, 0), profile);
+        var pool = KnownPool(Math.Max(lastCompleted, 0), profile, course);
         var steps = new List<SessionStep>();
 
-        foreach (var due in progress.DueReviewItems(today))
+        foreach (var due in progress.DueReviewItems(today, course))
         {
             if (steps.Count >= maxSteps) break;
             SessionStep? step = null;
 
-            if (due.ItemKey.StartsWith("w:", StringComparison.Ordinal))
+            if (CourseIds.IsWordKeyForCourse(due.ItemKey, course))
             {
-                var item = PersonalizationService.GetItem(due.ItemKey[2..], profile);
+                var itemId = CourseIds.ExtractWordItemId(due.ItemKey);
+                var item = itemId is not null ? PersonalizationService.GetItem(itemId, profile) : null;
                 if (item is null || item.NoQuiz) continue;
                 var choice = rng.Next(3);
                 step = choice switch
                 {
-                    0 => McMeaning("review", item, pool, profile, rng),
-                    1 => McPinyin("review", item, pool, profile, rng),
-                    _ => ToneQuiz("review", item, rng) ?? McPinyin("review", item, pool, profile, rng),
+                    0 => McMeaning("review", item, pool, profile, rng, course),
+                    1 => McPinyin("review", item, pool, profile, rng, course),
+                    _ => isFrench
+                        ? TypePinyin("review", item)
+                        : ToneQuiz("review", item, rng) ?? McPinyin("review", item, pool, profile, rng, course),
                 };
             }
-            else if (due.ItemKey.StartsWith("s:", StringComparison.Ordinal))
+            else if (CourseIds.IsSentenceKeyForCourse(due.ItemKey, course))
             {
-                var tpl = CurriculumCatalog.FindSentence(due.ItemKey[2..]);
+                var sentenceId = CourseIds.ExtractSentenceId(due.ItemKey);
+                var tpl = sentenceId is not null ? CurriculumCatalog.FindSentence(sentenceId) : null;
                 var sentence = tpl is not null ? PersonalizationService.ResolveSentence(tpl, profile) : null;
                 if (sentence is not null)
                     step = BuildSentence("review", sentence, pool, rng);
@@ -482,12 +584,13 @@ public static class LessonSessionGenerator
         int count,
         Func<ResolvedItem, string> keySelector,
         LearnerProfile profile,
-        Random rng)
+        Random rng,
+        string course)
     {
         var seen = new HashSet<string> { keySelector(item) };
         var candidates = PersonalizationService.AlternativesFor(item, profile, 2, rng)
             .Concat(Shuffle(pool, rng))
-            .Concat(Shuffle(PersonalizationService.AllCoreItems(profile), rng));
+            .Concat(Shuffle(PersonalizationService.AllCoreItemsForCourse(course, profile), rng));
 
         var result = new List<ResolvedItem>(count);
         foreach (var c in candidates)
@@ -501,31 +604,51 @@ public static class LessonSessionGenerator
         return result;
     }
 
-    private static SessionStep McMeaning(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng)
+    private static SessionStep McMeaning(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng, string course)
     {
-        var d = PickDistractors(item, pool, 3, x => x.English, profile, rng);
+        var d = PickDistractors(item, pool, 3, x => x.English, profile, rng, course);
         var all = new[] { item }.Concat(d).ToList();
         var optionItems = all.ToDictionary(x => x.English, x => x);
         var options = Shuffle(all.Select(x => x.English), rng);
         return new("mcMeaning", phase, true, SrsKey: WordKey(item), Item: item, Options: options, Answer: item.English, OptionItems: optionItems);
     }
 
-    private static SessionStep McPinyin(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng)
+    private static SessionStep McPinyin(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng, string course)
     {
-        var d = PickDistractors(item, pool, 3, x => x.Pinyin, profile, rng);
+        var d = PickDistractors(item, pool, 3, x => x.Pinyin, profile, rng, course);
         var all = new[] { item }.Concat(d).ToList();
         var optionItems = all.ToDictionary(x => x.Pinyin, x => x);
         var options = Shuffle(all.Select(x => x.Pinyin), rng);
         return new("mcPinyin", phase, true, SrsKey: WordKey(item), Item: item, Options: options, Answer: item.Pinyin, OptionItems: optionItems);
     }
 
-    private static SessionStep ListenMeaning(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng)
+    private static SessionStep ListenMeaning(string phase, ResolvedItem item, IReadOnlyList<ResolvedItem> pool, LearnerProfile profile, Random rng, string course)
     {
-        var d = PickDistractors(item, pool, 3, x => x.English, profile, rng);
+        var d = PickDistractors(item, pool, 3, x => x.English, profile, rng, course);
         var all = new[] { item }.Concat(d).ToList();
         var optionItems = all.ToDictionary(x => x.English, x => x);
         var options = Shuffle(all.Select(x => x.English), rng);
         return new("listenMeaning", phase, true, SrsKey: WordKey(item), Item: item, Options: options, Answer: item.English, OptionItems: optionItems);
+    }
+
+    private static SessionStep FillBlank(string phase, FillBlankTemplate tpl, bool typed, Random rng)
+    {
+        var fullText = $"{tpl.PromptBefore}{tpl.BlankAnswer}{tpl.PromptAfter}";
+        var options = typed
+            ? null
+            : Shuffle([tpl.BlankAnswer, .. tpl.Distractors.Where(d => d != tpl.BlankAnswer).Distinct().Take(3)], rng);
+        var data = new FillBlankData(
+            tpl.Id,
+            tpl.PromptBefore,
+            tpl.PromptAfter,
+            tpl.BlankAnswer,
+            tpl.Cue,
+            tpl.English,
+            fullText,
+            tpl.Note,
+            typed,
+            options);
+        return new("fillBlank", phase, true, Answer: tpl.BlankAnswer, Options: options, FillBlank: data);
     }
 
     private static SessionStep TypePinyin(string phase, ResolvedItem item) =>
@@ -599,13 +722,14 @@ public static class LessonSessionGenerator
             Dialogue: new DialogueData(template.Id, template.PartnerName, template.PartnerEmoji, template.Title, turns));
     }
 
-    private static List<ResolvedSentence> KnownSentencesPool(int upToIndex, LearnerProfile profile)
+    private static List<ResolvedSentence> KnownSentencesPool(int upToIndex, LearnerProfile profile, string course = CourseIds.Mandarin)
     {
+        var lessons = CurriculumCatalog.LessonsFor(course);
         var list = new List<ResolvedSentence>();
         var seen = new HashSet<string>();
-        for (var i = 0; i <= upToIndex && i < CurriculumCatalog.Lessons.Count; i++)
+        for (var i = 0; i <= upToIndex && i < lessons.Count; i++)
         {
-            foreach (var tpl in CurriculumCatalog.Lessons[i].Sentences)
+            foreach (var tpl in lessons[i].Sentences)
             {
                 var resolved = PersonalizationService.ResolveSentence(tpl, profile);
                 if (resolved is not null && seen.Add(resolved.English))

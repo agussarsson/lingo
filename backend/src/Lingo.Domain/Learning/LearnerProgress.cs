@@ -132,6 +132,7 @@ public sealed class LearnerProgress
     public int StreakCount { get; private set; }
     public DateOnly? StreakLastDate { get; private set; }
     public DateOnly? LastReviewDate { get; private set; }
+    public DateOnly? LastFrenchReviewDate { get; private set; }
     public DateOnly? DailyLessonsDate { get; private set; }
     public int DailyLessonsCount { get; private set; }
 
@@ -160,24 +161,28 @@ public sealed class LearnerProgress
 
     public bool IsLessonUnlocked(string lessonId)
     {
-        var idx = CurriculumCatalog.FindLessonIndex(lessonId);
+        var idx = CurriculumCatalog.FindCourseLessonIndex(lessonId, out var courseId);
         if (idx < 0) return false;
         if (idx == 0) return true;
         // Never re-lock a pod that already has at least Part 1 completed
         if (PartsCompletedFor(lessonId) > 0) return true;
-        return IsLessonCompleted(CurriculumCatalog.Lessons[idx - 1].Id);
+        var courseLessons = CurriculumCatalog.LessonsFor(courseId);
+        return IsLessonCompleted(courseLessons[idx - 1].Id);
     }
 
-    public List<ReviewItem> DueReviewItems(DateOnly today) =>
+    public DateOnly? LastReviewDateFor(string course = CourseIds.Mandarin) =>
+        CourseIds.Normalize(course) == CourseIds.French ? LastFrenchReviewDate : LastReviewDate;
+
+    public List<ReviewItem> DueReviewItems(DateOnly today, string course = CourseIds.Mandarin) =>
         _reviewItems
-            .Where(r => r.DueOn <= today)
+            .Where(r => CourseIds.IsKeyForCourse(r.ItemKey, course) && r.DueOn <= today)
             .OrderBy(r => r.DueOn)
             .ThenBy(r => r.LeitnerBox)
             .ToList();
 
-    public List<ReviewItem> DueWeakWordItems(DateOnly today) =>
+    public List<ReviewItem> DueWeakWordItems(DateOnly today, string course = CourseIds.Mandarin) =>
         _reviewItems
-            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal) && r.IsWeakDue(today))
+            .Where(r => CourseIds.IsWordKeyForCourse(r.ItemKey, course) && r.IsWeakDue(today))
             .OrderBy(r => r.WeakLevel)
             .ThenByDescending(r => r.MeaningWrongCount)
             .ThenBy(r => r.WeakDueOn)
@@ -186,9 +191,9 @@ public sealed class LearnerProgress
     /// <summary>
     /// Least-recently-updated learned words (excluding active weak words) to blend as occasional memory refreshers.
     /// </summary>
-    public List<ReviewItem> OlderRefreshWordItems(int max = 6) =>
+    public List<ReviewItem> OlderRefreshWordItems(int max = 6, string course = CourseIds.Mandarin) =>
         _reviewItems
-            .Where(r => r.ItemKey.StartsWith("w:", StringComparison.Ordinal) && r.WeakLevel == 0)
+            .Where(r => CourseIds.IsWordKeyForCourse(r.ItemKey, course) && r.WeakLevel == 0)
             .OrderBy(r => r.UpdatedAt)
             .ThenBy(r => r.CorrectCount)
             .Take(max)
@@ -218,8 +223,8 @@ public sealed class LearnerProgress
         }
     }
 
-    public bool IsReviewRequired(DateOnly today) =>
-        LastReviewDate != today && _reviewItems.Any(r => r.DueOn <= today);
+    public bool IsReviewRequired(DateOnly today, string course = CourseIds.Mandarin) =>
+        LastReviewDateFor(course) != today && _reviewItems.Any(r => CourseIds.IsKeyForCourse(r.ItemKey, course) && r.DueOn <= today);
 
     public int CurrentStreak(DateOnly today) =>
         StreakLastDate == today || StreakLastDate == today.AddDays(-1) ? StreakCount : 0;
@@ -232,7 +237,8 @@ public sealed class LearnerProgress
         if (!IsLessonUnlocked(lessonId))
             throw new DomainException("lesson_locked", "Finish the previous lesson first.");
 
-        if (!IsLessonCompleted(lessonId) && IsReviewRequired(today))
+        var course = CourseIds.CourseForLesson(lessonId);
+        if (!IsLessonCompleted(lessonId) && IsReviewRequired(today, course))
             throw new DomainException("review_required", "Complete your daily review before starting a new lesson.");
     }
 
@@ -290,7 +296,10 @@ public sealed class LearnerProgress
         return new LessonAttemptOutcome(true, score, xp, advancedPart, partsNow, totalParts);
     }
 
-    public ReviewAttemptOutcome CompleteDailyReview(IReadOnlyList<(string SrsKey, bool Correct, bool IsToneOnly)> answers, DateOnly today)
+    public ReviewAttemptOutcome CompleteDailyReview(
+        IReadOnlyList<(string SrsKey, bool Correct, bool IsToneOnly)> answers,
+        DateOnly today,
+        string course = CourseIds.Mandarin)
     {
         foreach (var (key, correct, isToneOnly) in answers)
         {
@@ -303,7 +312,10 @@ public sealed class LearnerProgress
             item.Grade(correct, today, isToneOnly);
         }
 
-        LastReviewDate = today;
+        if (CourseIds.Normalize(course) == CourseIds.French)
+            LastFrenchReviewDate = today;
+        else
+            LastReviewDate = today;
         BumpStreak(today);
         var correctCount = answers.Count(a => a.Correct);
         var xp = correctCount * 2;
@@ -318,6 +330,7 @@ public sealed class LearnerProgress
         StreakCount = 0;
         StreakLastDate = null;
         LastReviewDate = null;
+        LastFrenchReviewDate = null;
         DailyLessonsDate = null;
         DailyLessonsCount = 0;
         _completions.Clear();

@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Flame, Lightbulb, Lock, Pause, RotateCcw, Volume2 } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type {
+  AudioLang,
   CompleteLessonResponse,
   CompleteReviewResponse,
+  CourseId,
   DialogueData,
   MatchPair,
   ResolvedItem,
@@ -13,8 +15,13 @@ import type {
   SessionStep,
 } from '../../types';
 import { PersonalBadge, SpeakerButton } from '../../components/Ui';
-import { getToneNumbers, isTypedPinyinMatch, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
+import { courseAudioLang, courseForLessonId, getActiveCourse } from '../../lib/course';
+import { getToneNumbers, isTypedTargetMatch, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
 import { playAudio, stopAudio } from '../../lib/speech';
+
+function wordSrsKey(item: ResolvedItem): string {
+  return item.id.startsWith('fr:') ? `fr:w:${item.id.slice(3)}` : `w:${item.id}`;
+}
 
 const PHASE_LABEL: Record<string, string> = {
   warmup: 'Warmup',
@@ -44,7 +51,19 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const sessionKey = mode === 'lesson' && lessonId ? lessonId : '__review__';
+  const courseParam = searchParams.get('course');
+  const course: CourseId =
+    mode === 'lesson' && lessonId
+      ? courseForLessonId(lessonId)
+      : courseParam === 'fr' || courseParam === 'zh'
+      ? courseParam
+      : getActiveCourse();
+  const sessionKey =
+    mode === 'lesson' && lessonId
+      ? lessonId
+      : course === 'fr'
+      ? '__review_fr__'
+      : '__review__';
   const forceRestart = searchParams.get('restart') === '1';
   const startTestOnly = searchParams.get('testOnly') === '1';
 
@@ -106,6 +125,8 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
               lessonId: saved.mode === 'lesson' ? saved.lessonId : null,
               isIntroSummary: saved.isIntroSummary,
               steps: parsedQueue,
+              courseId: course,
+              audioLang: courseAudioLang(course),
             });
             setQueue(parsedQueue);
             setResults(parsedResults);
@@ -123,7 +144,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
       const data =
         mode === 'lesson' && lessonId
           ? await api.startLesson(lessonId, testOnly)
-          : await api.startReview();
+          : await api.startReview(course);
       const freshQueue = data.steps.map((s, i) => ({ ...s, _uid: i }));
       setSession(data);
       setQueue(freshQueue);
@@ -188,7 +209,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             .map((r) => r.confusedKey!),
         ),
       );
-      const outcome = await api.completeReview(answers, extraConfused);
+      const outcome = await api.completeReview(answers, extraConfused, course);
       setReviewOutcome(outcome);
       await qc.invalidateQueries({ queryKey: ['path'] });
     }
@@ -200,7 +221,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
     const confusedKey =
       !ok && step.type !== 'tone' && confusedItem && !confusedItem.noQuiz && confusedItem.id !== step.item?.id
-        ? `w:${confusedItem.id}`
+        ? wordSrsKey(confusedItem)
         : null;
 
     let nextResults = resultsRef.current;
@@ -226,12 +247,13 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
       at = Math.max(Math.min(index + 3, at), index + 1);
       nextQueue.splice(at, 0, retry);
 
-      // If the learner confused this word with another known word (e.g. guessed "hello" for xièxie),
+      // If the learner confused this word with another known word,
       // also queue a quick reinforcement check on that confused word right after!
       if (confusedItem && !confusedItem.noQuiz && step.optionItems) {
+        const confusedSrs = wordSrsKey(confusedItem);
         const alreadyQueued = nextQueue
           .slice(index + 1, at + 2)
-          .some((s) => s._retry && s.srsKey === `w:${confusedItem.id}`);
+          .some((s) => s._retry && s.srsKey === confusedSrs);
         if (!alreadyQueued) {
           const allOptions = Object.values(step.optionItems);
           const isEnglishOpts = step.type === 'mcMeaning' || step.type === 'listenMeaning';
@@ -242,7 +264,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
             type: step.type,
             phase: step.phase,
             graded: true,
-            srsKey: `w:${confusedItem.id}`,
+            srsKey: confusedSrs,
             item: confusedItem,
             options,
             answer: isEnglishOpts ? confusedItem.english : confusedItem.pinyin,
@@ -477,6 +499,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
   const step = queue[index];
   const progressPct = Math.round((index / Math.max(queue.length, 1)) * 100);
+  const audioLang: AudioLang = session?.audioLang ?? courseAudioLang(course);
 
   return (
     <div className="max-w-xl mx-auto min-h-dvh flex flex-col">
@@ -542,6 +565,7 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
       <StepRenderer
         key={step._uid}
         step={step}
+        audioLang={audioLang}
         onAnswer={(ok, confused) => handleAnswer(step, ok, confused)}
         onNext={handleNext}
       />
@@ -551,18 +575,22 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
 
 function StepRenderer({
   step,
+  audioLang,
   onAnswer,
   onNext,
 }: {
   step: QueuedStep;
+  audioLang: AudioLang;
   onAnswer: (ok: boolean, confusedItem?: ResolvedItem | null) => void;
   onNext: () => void;
 }) {
+  const isFrench = audioLang === 'fr-FR';
+
   useEffect(() => {
-    if (step.type === 'learnWord' && step.item) playAudio(step.item.hanzi, false);
-    if (step.type === 'learnSentence' && step.sentence) playAudio(step.sentence.hanzi, false);
-    if (step.type === 'listenMeaning' && step.item) playAudio(step.item.hanzi, false);
-  }, [step]);
+    if (step.type === 'learnWord' && step.item) playAudio(step.item.hanzi, false, audioLang);
+    if (step.type === 'learnSentence' && step.sentence) playAudio(step.sentence.hanzi, false, audioLang);
+    if (step.type === 'listenMeaning' && step.item) playAudio(step.item.hanzi, false, audioLang);
+  }, [step, audioLang]);
 
   if (step.type === 'intro') {
     return (
@@ -604,7 +632,7 @@ function StepRenderer({
 
   if (step.type === 'learnWord' && step.item) {
     const item = step.item;
-    const tones = getToneNumbers(item.pinyin);
+    const tones = isFrench ? [] : getToneNumbers(item.pinyin);
     return (
       <>
         <main className="flex-1 p-4">
@@ -612,7 +640,7 @@ function StepRenderer({
             {item.personal ? <PersonalBadge /> : <span className="badge-muted inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-md">New word</span>}
             <div className="flex items-center gap-3 flex-wrap animate-enter-up" style={{ animationDelay: '50ms' }}>
               <span className="text-3xl sm:text-4xl font-bold tracking-tight break-words">{item.pinyin}</span>
-              <SpeakerButton hanzi={item.hanzi} />
+              <SpeakerButton hanzi={item.hanzi} lang={audioLang} />
             </div>
             {tones.length > 0 && (
               <div className="flex flex-wrap gap-1.5 animate-enter-up" style={{ animationDelay: '90ms' }}>
@@ -648,7 +676,7 @@ function StepRenderer({
             {s.personal ? <PersonalBadge /> : <span className="badge-muted inline-block text-xs font-bold uppercase px-2.5 py-1 rounded-md">New phrase</span>}
             <div className="flex items-center gap-3 flex-wrap animate-enter-up" style={{ animationDelay: '50ms' }}>
               <span className="text-2xl font-bold">{s.text}</span>
-              <SpeakerButton hanzi={s.hanzi} />
+              <SpeakerButton hanzi={s.hanzi} lang={audioLang} />
             </div>
             <div className="text-xl animate-enter-up" style={{ animationDelay: '90ms' }}>{s.english}</div>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -676,26 +704,30 @@ function StepRenderer({
   }
 
   if (step.type === 'match' && step.pairs) {
-    return <MatchStep pairs={step.pairs} onNext={onNext} />;
+    return <MatchStep pairs={step.pairs} audioLang={audioLang} onNext={onNext} />;
   }
 
   if (step.type === 'dialogue' && step.dialogue) {
-    return <DialogueStep dialogue={step.dialogue} onNext={onNext} />;
+    return <DialogueStep dialogue={step.dialogue} audioLang={audioLang} onNext={onNext} />;
   }
 
   if (step.type === 'build' && step.sentence && step.tiles && step.expectedOrder) {
-    return <BuildStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
+    return <BuildStep step={step} audioLang={audioLang} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
+  }
+
+  if (step.type === 'fillBlank' && step.fillBlank) {
+    return <FillBlankStep step={step} audioLang={audioLang} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
   }
 
   if (step.type === 'listenMeaning' && step.item) {
-    return <ListenStep step={step} onAnswer={onAnswer} onNext={onNext} />;
+    return <ListenStep step={step} audioLang={audioLang} onAnswer={onAnswer} onNext={onNext} />;
   }
 
   if ((step.type === 'typePinyin' && step.item) || (step.type === 'typePinyinSentence' && step.sentence)) {
-    return <TypePinyinStep step={step} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
+    return <TypePinyinStep step={step} audioLang={audioLang} onAnswer={(ok) => onAnswer(ok)} onNext={onNext} />;
   }
 
-  return <ChoiceStep step={step} onAnswer={onAnswer} onNext={onNext} />;
+  return <ChoiceStep step={step} audioLang={audioLang} onAnswer={onAnswer} onNext={onNext} />;
 }
 
 function FooterButton({ label, onClick, disabled = false }: { label: string; onClick: () => void; disabled?: boolean }) {
@@ -746,10 +778,12 @@ function FeedbackFooter({
 
 function ChoiceStep({
   step,
+  audioLang,
   onAnswer,
   onNext,
 }: {
   step: SessionStep;
+  audioLang: AudioLang;
   onAnswer: (ok: boolean, confusedItem?: ResolvedItem | null) => void;
   onNext: () => void;
 }) {
@@ -779,8 +813,8 @@ function ChoiceStep({
     const ok = selected === step.answer;
     const confused = !ok && step.optionItems ? step.optionItems[selected] ?? null : null;
     onAnswer(ok, confused);
-    if (step.sentence) playAudio(step.sentence.hanzi);
-    else if (step.item) playAudio(step.item.hanzi);
+    if (step.sentence) playAudio(step.sentence.hanzi, true, audioLang);
+    else if (step.item) playAudio(step.item.hanzi, true, audioLang);
   }
 
   return (
@@ -797,7 +831,7 @@ function ChoiceStep({
           {(step.type === 'mcPinyin' || step.type === 'tone') && (
             <span className="text-xl sm:text-2xl font-bold break-words">&ldquo;{step.item?.english}&rdquo;</span>
           )}
-          {audio && <SpeakerButton hanzi={audio} />}
+          {audio && <SpeakerButton hanzi={audio} lang={audioLang} />}
         </div>
 
         <div className="grid gap-2.5 pt-2">
@@ -849,14 +883,17 @@ function ChoiceStep({
 
 function ListenStep({
   step,
+  audioLang,
   onAnswer,
   onNext,
 }: {
   step: SessionStep;
+  audioLang: AudioLang;
   onAnswer: (ok: boolean, confusedItem?: ResolvedItem | null) => void;
   onNext: () => void;
 }) {
   const item = step.item!;
+  const isFrench = audioLang === 'fr-FR';
   const [selected, setSelected] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -867,7 +904,7 @@ function ListenStep({
     const ok = selected === step.answer;
     const confused = !ok && step.optionItems ? step.optionItems[selected] ?? null : null;
     onAnswer(ok, confused);
-    playAudio(item.hanzi, true);
+    playAudio(item.hanzi, true, audioLang);
   }
 
   return (
@@ -881,7 +918,7 @@ function ListenStep({
         <div className="card-surface p-5 flex flex-col items-center gap-3 text-center">
           <button
             type="button"
-            onClick={() => playAudio(item.hanzi, true)}
+            onClick={() => playAudio(item.hanzi, true, audioLang)}
             className="btn-secondary px-6 py-3.5 text-base font-bold inline-flex items-center gap-2.5 cursor-pointer"
           >
             <Volume2 size={20} strokeWidth={2} style={{ color: 'var(--select)' }} />
@@ -896,7 +933,7 @@ function ListenStep({
               onClick={() => setRevealed(true)}
               className="text-xs font-semibold text-muted hover:opacity-80 underline underline-offset-2 cursor-pointer"
             >
-              Can&apos;t listen? Show pinyin
+              {isFrench ? "Can't listen? Show French" : "Can't listen? Show pinyin"}
             </button>
           )}
         </div>
@@ -946,13 +983,16 @@ function ListenStep({
 
 function TypePinyinStep({
   step,
+  audioLang,
   onAnswer,
   onNext,
 }: {
   step: SessionStep;
+  audioLang: AudioLang;
   onAnswer: (ok: boolean) => void;
   onNext: () => void;
 }) {
+  const isFrench = audioLang === 'fr-FR';
   const isSentence = step.type === 'typePinyinSentence' && Boolean(step.sentence);
   const promptEnglish = isSentence ? step.sentence!.english : step.item!.english;
   const expectedPinyin = step.answer ?? (isSentence ? step.sentence!.text : step.item!.pinyin);
@@ -969,18 +1009,26 @@ function TypePinyinStep({
   function check() {
     if (checked || !trimmed) return;
     inputRef.current?.blur();
-    const ok = isTypedPinyinMatch(trimmed, expectedPinyin);
+    const ok = isTypedTargetMatch(trimmed, expectedPinyin, audioLang);
     setIsCorrect(ok);
     setChecked(true);
     onAnswer(ok);
-    playAudio(hanzi, true);
+    playAudio(hanzi, true, audioLang);
   }
 
   return (
     <>
       <main className="flex-1 p-4 space-y-4 animate-enter-up">
         <div className="flex items-center gap-2 font-bold text-sm text-muted">
-          <span>{isSentence ? 'Type this sentence in pinyin' : 'Type in pinyin'}</span>
+          <span>
+            {isFrench
+              ? isSentence
+                ? 'Type this sentence in French'
+                : 'Type in French'
+              : isSentence
+              ? 'Type this sentence in pinyin'
+              : 'Type in pinyin'}
+          </span>
           {personal && <PersonalBadge />}
         </div>
 
@@ -999,7 +1047,15 @@ function TypePinyinStep({
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            placeholder={isSentence ? 'Type pinyin (tones & punctuation optional)...' : 'Type pinyin (tones optional)...'}
+            placeholder={
+              isFrench
+                ? isSentence
+                  ? 'Type French (accents & punctuation optional)...'
+                  : 'Type French (accents optional)...'
+                : isSentence
+                ? 'Type pinyin (tones & punctuation optional)...'
+                : 'Type pinyin (tones optional)...'
+            }
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -1010,7 +1066,13 @@ function TypePinyinStep({
             className="input-field w-full text-lg font-semibold px-4 py-3.5"
           />
           <p className="text-xs text-muted">
-            {isSentence ? 'Tones & punctuation are optional — e.g. "wo hen hao"' : 'Tone marks are optional — e.g. "ni hao"'}
+            {isFrench
+              ? isSentence
+                ? 'Accents & punctuation are optional — e.g. "hier je suis alle au cinema"'
+                : 'Accents are optional — e.g. "ca marche" or "plutot"'
+              : isSentence
+              ? 'Tones & punctuation are optional — e.g. "wo hen hao"'
+              : 'Tone marks are optional — e.g. "ni hao"'}
           </p>
         </div>
       </main>
@@ -1029,7 +1091,154 @@ function TypePinyinStep({
   );
 }
 
-function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }) {
+function FillBlankStep({
+  step,
+  audioLang,
+  onAnswer,
+  onNext,
+}: {
+  step: SessionStep;
+  audioLang: AudioLang;
+  onAnswer: (ok: boolean) => void;
+  onNext: () => void;
+}) {
+  const fb = step.fillBlank!;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [typedValue, setTypedValue] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+
+  const canCheck = fb.typed ? typedValue.trim().length > 0 : selected !== null;
+
+  function check() {
+    if (checked || !canCheck) return;
+    inputRef.current?.blur();
+    const ok = fb.typed
+      ? isTypedTargetMatch(typedValue.trim(), fb.blankAnswer, audioLang)
+      : selected === fb.blankAnswer;
+    setIsCorrect(ok);
+    setChecked(true);
+    onAnswer(ok);
+    playAudio(fb.fullText, true, audioLang);
+  }
+
+  const displayedBlank = checked
+    ? fb.blankAnswer
+    : fb.typed
+    ? typedValue.trim() || '___'
+    : selected ?? '___';
+
+  return (
+    <>
+      <main className="flex-1 p-4 space-y-4 animate-enter-up">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="font-bold text-sm text-muted">
+            {fb.typed ? 'Type the missing form' : 'Complete the sentence'}
+          </span>
+          <span className="badge-personal text-xs font-bold px-2.5 py-1 rounded-md">
+            {fb.cue}
+          </span>
+        </div>
+
+        <div className="card-surface p-5 space-y-2.5">
+          <p className="text-xl sm:text-2xl font-bold leading-snug break-words">
+            {fb.promptBefore}
+            <span
+              style={
+                checked
+                  ? isCorrect
+                    ? { backgroundColor: 'var(--jade-soft)', color: 'var(--jade)', borderColor: 'var(--jade-border)' }
+                    : { backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }
+                  : { backgroundColor: 'var(--select-soft)', color: 'var(--select)', borderColor: 'var(--border)' }
+              }
+              className="inline-block px-2.5 py-0.5 mx-0.5 rounded-[8px] border font-extrabold"
+            >
+              {displayedBlank}
+            </span>
+            {fb.promptAfter}
+          </p>
+          <p className="text-sm text-muted">&ldquo;{fb.english}&rdquo;</p>
+        </div>
+
+        {fb.typed ? (
+          <div className="space-y-2 pt-1">
+            <input
+              ref={inputRef}
+              type="text"
+              value={typedValue}
+              disabled={checked}
+              autoFocus
+              enterKeyHint="done"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="Type the missing word(s) (accents optional)..."
+              onChange={(e) => setTypedValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  inputRef.current?.blur();
+                }
+              }}
+              className="input-field w-full text-lg font-semibold px-4 py-3.5"
+            />
+            <p className="text-xs text-muted">Accents are optional — focus on the right form.</p>
+          </div>
+        ) : (
+          <div className="grid gap-2.5 pt-1">
+            {(fb.options ?? []).map((opt, i) => {
+              const optCorrect = checked && opt === fb.blankAnswer;
+              const optWrong = checked && opt === selected && opt !== fb.blankAnswer;
+              const optSel = !checked && opt === selected;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={checked}
+                  onClick={() => setSelected(opt)}
+                  style={{ animationDelay: `${i * 40}ms` }}
+                  className={`option-card w-full flex items-center gap-3 p-4 text-left text-lg font-semibold cursor-pointer disabled:cursor-default animate-enter-up ${
+                    optCorrect ? 'is-correct' : optWrong ? 'is-wrong animate-shake' : optSel ? 'is-selected' : ''
+                  }`}
+                >
+                  <span
+                    style={{ borderColor: 'var(--border)' }}
+                    className="w-7 h-7 rounded-[7px] border-2 grid place-items-center text-xs font-bold text-muted flex-none"
+                  >
+                    {i + 1}
+                  </span>
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {!checked ? (
+        <FooterButton label="Check" disabled={!canCheck} onClick={check} />
+      ) : (
+        <FeedbackFooter
+          ok={isCorrect}
+          title={isCorrect ? 'Correct!' : 'Not quite'}
+          detail={
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-bold">{fb.fullText}</span>
+                <SpeakerButton hanzi={fb.fullText} lang={audioLang} small />
+              </div>
+              {fb.note && <div className="text-xs text-muted">{fb.note}</div>}
+            </div>
+          }
+          onNext={onNext}
+        />
+      )}
+    </>
+  );
+}
+
+function MatchStep({ pairs, audioLang, onNext }: { pairs: MatchPair[]; audioLang: AudioLang; onNext: () => void }) {
   const leftList = useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
   const rightList = useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
 
@@ -1041,7 +1250,7 @@ function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }
 
   function pick(side: 'p' | 'en', pair: MatchPair) {
     if (matched.has(pair.id)) return;
-    if (side === 'p') playAudio(pair.hanzi);
+    if (side === 'p') playAudio(pair.hanzi, true, audioLang);
 
     const nextL = side === 'p' ? pair : left;
     const nextR = side === 'en' ? pair : right;
@@ -1135,10 +1344,12 @@ function MatchStep({ pairs, onNext }: { pairs: MatchPair[]; onNext: () => void }
 
 function BuildStep({
   step,
+  audioLang,
   onAnswer,
   onNext,
 }: {
   step: SessionStep;
+  audioLang: AudioLang;
   onAnswer: (ok: boolean) => void;
   onNext: () => void;
 }) {
@@ -1157,7 +1368,7 @@ function BuildStep({
     setChecked(true);
     setOk(isRight);
     onAnswer(isRight);
-    playAudio(s.hanzi);
+    playAudio(s.hanzi, true, audioLang);
   }
 
   return (
@@ -1220,7 +1431,7 @@ function BuildStep({
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <span className="font-bold">{s.text}</span>
-                <SpeakerButton hanzi={s.hanzi} small />
+                <SpeakerButton hanzi={s.hanzi} lang={audioLang} small />
               </div>
               {s.literal && <div className="text-xs text-muted">Word by word: {s.literal}</div>}
             </div>
@@ -1232,7 +1443,7 @@ function BuildStep({
   );
 }
 
-function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: () => void }) {
+function DialogueStep({ dialogue, audioLang, onNext }: { dialogue: DialogueData; audioLang: AudioLang; onNext: () => void }) {
   const { turns } = dialogue;
 
   // Reveal initial partner turns until the first user turn (or end)
@@ -1249,9 +1460,9 @@ function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: ()
   useEffect(() => {
     const lastPartnerIdx = activeIdx - 1;
     if (lastPartnerIdx >= 0 && turns[lastPartnerIdx]?.speaker === 'partner') {
-      playAudio(turns[lastPartnerIdx].sentence.hanzi, false);
+      playAudio(turns[lastPartnerIdx].sentence.hanzi, false, audioLang);
     }
-  }, [activeIdx, turns]);
+  }, [activeIdx, turns, audioLang]);
 
   function toggleHint(i: number) {
     setRevealedHints((prev) => {
@@ -1280,7 +1491,7 @@ function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: ()
       attempt.every((p, i) => p === activeTurn.expectedOrder![i]);
 
     if (isRight) {
-      playAudio(activeTurn.sentence.hanzi);
+      playAudio(activeTurn.sentence.hanzi, true, audioLang);
       advancePastPartners(activeIdx + 1);
     } else {
       setWrongMsg(activeTurn.sentence.text);
@@ -1323,7 +1534,7 @@ function DialogueStep({ dialogue, onNext }: { dialogue: DialogueData; onNext: ()
                   {isPartner && <div className="text-[11px] font-bold text-muted">{dialogue.partnerName}</div>}
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-base break-words">{t.sentence.text}</span>
-                    <SpeakerButton hanzi={t.sentence.hanzi} small />
+                    <SpeakerButton hanzi={t.sentence.hanzi} lang={audioLang} small />
                   </div>
                   {isPartner ? (
                     <button
