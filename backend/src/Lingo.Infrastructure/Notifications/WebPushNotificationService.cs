@@ -55,6 +55,12 @@ public sealed class WebPushNotificationService(
             return PushDeliveryResult.Failed;
         }
 
+        if (!DomainPushSubscription.IsAllowedEndpoint(subscription.Endpoint))
+        {
+            logger.LogWarning("Blocked Web Push send to non-allowlisted endpoint for user {UserId}", subscription.UserId);
+            return PushDeliveryResult.Failed;
+        }
+
         try
         {
             var httpClient = httpClientFactory.CreateClient("WebPush");

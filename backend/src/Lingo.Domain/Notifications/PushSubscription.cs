@@ -44,11 +44,7 @@ public sealed class PushSubscription
     public void UpdateKeys(string endpoint, string p256dh, string auth)
     {
         var cleanEndpoint = endpoint?.Trim() ?? string.Empty;
-        if (!Uri.TryCreate(cleanEndpoint, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps ||
-            !uri.IsDefaultPort ||
-            cleanEndpoint.Length > 2048 ||
-            !IsAllowedPushHost(uri.Host))
+        if (!IsAllowedEndpoint(cleanEndpoint))
         {
             throw new DomainException("invalid_push_endpoint", "Push endpoint must be a valid HTTPS Web Push provider URL.");
         }
@@ -59,6 +55,16 @@ public sealed class PushSubscription
         Endpoint = cleanEndpoint;
         P256dh = p256dh.Trim();
         Auth = auth.Trim();
+    }
+
+    public static bool IsAllowedEndpoint(string? endpoint)
+    {
+        var cleanEndpoint = endpoint?.Trim() ?? string.Empty;
+        return Uri.TryCreate(cleanEndpoint, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && uri.IsDefaultPort
+            && cleanEndpoint.Length <= 2048
+            && IsAllowedPushHost(uri.Host);
     }
 
     private static bool IsAllowedPushHost(string host)

@@ -10,6 +10,9 @@ export function MathFormula({ latex }: { latex: string }) {
         output: 'html',
         throwOnError: false,
         strict: false,
+        trust: false,
+        maxSize: 10,
+        maxExpand: 200,
       });
     } catch {
       return '';
