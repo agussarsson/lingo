@@ -8,7 +8,7 @@ export function IntroPage() {
 
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 animate-enter-up">
-      <TopBar back="/" title="Your introduction" />
+      <TopBar back="/languages" title="Your introduction" />
       <div className="card-surface p-6 space-y-4">
         <div className="text-5xl text-center animate-celebrate">🎤</div>
         <p className="text-center text-sm text-muted">Read it out loud — this is all you, in Mandarin.</p>
