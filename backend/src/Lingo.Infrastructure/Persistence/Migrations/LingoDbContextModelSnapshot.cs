@@ -23,6 +23,32 @@ namespace Lingo.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Lingo.Domain.Knowledge.KnowledgeReadingProgress", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("CurrentConceptIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("current_concept_index");
+
+                    b.Property<string>("ReadConceptIds")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("read_concept_ids");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_knowledge_reading_progress");
+
+                    b.ToTable("knowledge_reading_progress", (string)null);
+                });
+
             modelBuilder.Entity("Lingo.Domain.Learner.LearnerProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -620,6 +646,16 @@ namespace Lingo.Infrastructure.Persistence.Migrations
                         .HasName("pk_asp_net_user_tokens");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Lingo.Domain.Knowledge.KnowledgeReadingProgress", b =>
+                {
+                    b.HasOne("Lingo.Infrastructure.Persistence.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Lingo.Domain.Knowledge.KnowledgeReadingProgress", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_knowledge_reading_progress_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("Lingo.Domain.Learner.LearnerProfile", b =>

@@ -10,6 +10,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { IntroPage } from './features/settings/IntroPage';
 import { CheatSheetPage } from './features/cheatsheet/CheatSheetPage';
 import { WordsPage } from './features/words/WordsPage';
+import { DailyPage } from './features/daily/DailyPage';
 
 export function App() {
   const qc = useQueryClient();
@@ -77,6 +78,10 @@ export function App() {
         <Route
           path="/"
           element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <HomePage />}
+        />
+        <Route
+          path="/daily"
+          element={!me ? <Navigate to="/login" replace /> : !me.hasProfile ? <Navigate to="/welcome" replace /> : <DailyPage />}
         />
         <Route
           path="/lesson/:lessonId/cheatsheet"

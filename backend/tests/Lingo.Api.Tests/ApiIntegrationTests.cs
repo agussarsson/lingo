@@ -438,4 +438,42 @@ public sealed class ApiIntegrationTests
         Assert.Equal("fr-FR", cheat.AudioLang);
         Assert.NotEmpty(cheat.Words);
     }
+
+    [Fact]
+    public async Task DailyKnowledgeEndpoints_ReturnCuratedPanelsAndPersistReadingBookmark()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("dailyuser", "strongpass123"))).StatusCode);
+
+        var first = await client.GetFromJsonAsync<DailyKnowledgeResponse>("/api/daily");
+        Assert.NotNull(first);
+        Assert.False(string.IsNullOrWhiteSpace(first!.WordOfTheDay.Word));
+        Assert.False(string.IsNullOrWhiteSpace(first.FactOfTheDay.Title));
+        Assert.Equal(1, first.ActiveConcept.Order);
+        Assert.Equal(0, first.CurrentConceptIndex);
+        Assert.Equal(0, first.ReadConceptCount);
+        Assert.Equal(35, first.TotalConcepts);
+
+        // Shuffle word offset returns a different Swedish word
+        var shuffled = await client.GetFromJsonAsync<DailyKnowledgeResponse>("/api/daily?wordOffset=5&factOffset=3");
+        Assert.NotEqual(first.WordOfTheDay.Id, shuffled!.WordOfTheDay.Id);
+        Assert.NotEqual(first.FactOfTheDay.Id, shuffled.FactOfTheDay.Id);
+
+        // Mark #1 read -> gently advances bookmark to #2 and persists
+        var markRes = await client.PostAsJsonAsync("/api/daily/concepts/state",
+            new UpdateConceptStateRequest(first.ActiveConcept.Id, MarkRead: true));
+        Assert.Equal(HttpStatusCode.OK, markRes.StatusCode);
+        var updated = await markRes.Content.ReadFromJsonAsync<DailyKnowledgeResponse>();
+        Assert.Equal(1, updated!.CurrentConceptIndex);
+        Assert.Equal(2, updated.ActiveConcept.Order);
+        Assert.Equal(1, updated.ReadConceptCount);
+
+        // Jumping to any later concept works with zero locking
+        var jumped = await client.GetFromJsonAsync<DailyKnowledgeResponse>("/api/daily?conceptIndex=24");
+        Assert.Equal(25, jumped!.ActiveConcept.Order);
+        Assert.NotEmpty(jumped.ActiveConcept.BuildsOn);
+    }
 }

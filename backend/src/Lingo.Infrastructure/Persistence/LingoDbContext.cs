@@ -1,3 +1,4 @@
+using Lingo.Domain.Knowledge;
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
 using Lingo.Domain.Notifications;
@@ -18,6 +19,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
     public DbSet<ActiveSession> ActiveSessions => Set<ActiveSession>();
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<KnowledgeReadingProgress> KnowledgeReadingProgresses => Set<KnowledgeReadingProgress>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -117,6 +119,17 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
             e.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<KnowledgeReadingProgress>(e =>
+        {
+            e.ToTable("knowledge_reading_progress");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.ReadConceptIds).HasMaxLength(2000).IsRequired();
+            e.HasOne<ApplicationUser>()
+                .WithOne()
+                .HasForeignKey<KnowledgeReadingProgress>(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

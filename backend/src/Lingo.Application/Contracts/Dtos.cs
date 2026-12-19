@@ -163,3 +163,60 @@ public sealed record StatsResponse(
     int CurrentStreak,
     int Xp,
     string CourseId = "zh");
+
+// ---------------- Daily Knowledge Portal ----------------
+public sealed record SwedishWordDto(
+    string Id,
+    string Word,
+    string PartOfSpeech,
+    string Meaning,
+    string Example,
+    string Nuance,
+    int Index,
+    int Total);
+
+public sealed record GeneralFactDto(
+    string Id,
+    string Category,
+    string Title,
+    string Body,
+    string Takeaway,
+    int Index,
+    int Total);
+
+public sealed record MlConceptRefDto(string Id, int Order, string Title, int Index);
+
+public sealed record MlConceptDto(
+    int Order,
+    string Id,
+    string Arc,
+    string Title,
+    IReadOnlyList<MlConceptRefDto> BuildsOn,
+    string Intuition,
+    string MathModel,
+    string InPractice,
+    bool IsRead,
+    int Index);
+
+public sealed record MlConceptSummaryDto(
+    int Order,
+    string Id,
+    string Arc,
+    string Title,
+    bool IsRead,
+    int Index);
+
+public sealed record DailyKnowledgeResponse(
+    DateOnly Date,
+    SwedishWordDto WordOfTheDay,
+    GeneralFactDto FactOfTheDay,
+    MlConceptDto ActiveConcept,
+    int CurrentConceptIndex,
+    int ReadConceptCount,
+    int TotalConcepts,
+    IReadOnlyList<MlConceptSummaryDto> AllConcepts);
+
+public sealed record UpdateConceptStateRequest(
+    string? ConceptId = null,
+    bool? MarkRead = null,
+    int? SetCurrentIndex = null);

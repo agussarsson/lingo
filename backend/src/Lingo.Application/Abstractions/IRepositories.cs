@@ -1,3 +1,4 @@
+using Lingo.Domain.Knowledge;
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
 using Lingo.Domain.Notifications;
@@ -31,6 +32,7 @@ public interface ILearnerRepository
     Task UpsertProfileAsync(LearnerProfile profile, CancellationToken ct = default);
 
     Task<LearnerProgress> GetOrCreateProgressAsync(Guid userId, CancellationToken ct = default);
+    Task<KnowledgeReadingProgress> GetOrCreateKnowledgeProgressAsync(Guid userId, CancellationToken ct = default);
 
     Task<List<ActiveSession>> GetActiveSessionsAsync(Guid userId, CancellationToken ct = default);
     Task<ActiveSession?> GetActiveSessionAsync(Guid userId, string lessonId, CancellationToken ct = default);

@@ -259,3 +259,64 @@ export interface StatsResponse {
   xp: number;
   courseId?: CourseId;
 }
+
+export interface SwedishWordDto {
+  id: string;
+  word: string;
+  partOfSpeech: string;
+  meaning: string;
+  example: string;
+  nuance: string;
+  index: number;
+  total: number;
+}
+
+export interface GeneralFactDto {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  takeaway: string;
+  index: number;
+  total: number;
+}
+
+export interface MlConceptRefDto {
+  id: string;
+  order: number;
+  title: string;
+  index: number;
+}
+
+export interface MlConceptDto {
+  order: number;
+  id: string;
+  arc: string;
+  title: string;
+  buildsOn: MlConceptRefDto[];
+  intuition: string;
+  mathModel: string;
+  inPractice: string;
+  isRead: boolean;
+  index: number;
+}
+
+export interface MlConceptSummaryDto {
+  order: number;
+  id: string;
+  arc: string;
+  title: string;
+  isRead: boolean;
+  index: number;
+}
+
+export interface DailyKnowledgeResponse {
+  date: string;
+  wordOfTheDay: SwedishWordDto;
+  factOfTheDay: GeneralFactDto;
+  activeConcept: MlConceptDto;
+  currentConceptIndex: number;
+  readConceptCount: number;
+  totalConcepts: number;
+  allConcepts: MlConceptSummaryDto[];
+}

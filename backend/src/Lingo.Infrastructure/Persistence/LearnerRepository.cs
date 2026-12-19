@@ -1,4 +1,5 @@
 using Lingo.Application.Abstractions;
+using Lingo.Domain.Knowledge;
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,17 @@ public sealed class LearnerRepository(LingoDbContext db) : ILearnerRepository
         progress = LearnerProgress.Create(userId);
         await db.LearnerProgresses.AddAsync(progress, ct);
         return progress;
+    }
+
+    public async Task<KnowledgeReadingProgress> GetOrCreateKnowledgeProgressAsync(Guid userId, CancellationToken ct = default)
+    {
+        var existing = await db.KnowledgeReadingProgresses.FirstOrDefaultAsync(x => x.UserId == userId, ct);
+        if (existing is not null)
+            return existing;
+
+        var created = KnowledgeReadingProgress.Create(userId);
+        await db.KnowledgeReadingProgresses.AddAsync(created, ct);
+        return created;
     }
 
     public Task<List<ActiveSession>> GetActiveSessionsAsync(Guid userId, CancellationToken ct = default) =>
