@@ -75,6 +75,8 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   const [loadError, setLoadError] = useState('');
   const [lessonOutcome, setLessonOutcome] = useState<CompleteLessonResponse | null>(null);
   const [reviewOutcome, setReviewOutcome] = useState<CompleteReviewResponse | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState('');
   const [combo, setCombo] = useState(0);
 
   const resultsRef = useRef<GradedResult[]>([]);
@@ -168,50 +170,59 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
   }, [mode, lessonId, forceRestart, startTestOnly]);
 
   async function finish(finalResults: GradedResult[]) {
+    if (finishing) return;
     stopAudio();
+    setFinishing(true);
+    setFinishError('');
 
-    // Only meaning/recognition/sentence misses flag weak words — never tone-mark quizzes!
-    const meaningResults = finalResults.filter((r) => r.type !== 'tone');
-    const meaningMissedKeys = Array.from(
-      new Set(
-        meaningResults
-          .filter((r) => !r.ok)
-          .flatMap((r) => [r.srsKey, r.confusedKey])
-          .filter((k): k is string => Boolean(k)),
-      ),
-    );
-    const meaningSucceededKeys = Array.from(
-      new Set(
-        meaningResults
-          .filter((r) => r.ok && r.srsKey)
-          .map((r) => r.srsKey!),
-      ),
-    );
-
-    if (mode === 'lesson' && lessonId) {
-      const testResults = finalResults.filter((r) => r.phase === 'test');
-      const score = testResults.length ? testResults.filter((r) => r.ok).length / testResults.length : 1;
-      const outcome = await api.completeLesson(lessonId, score, meaningMissedKeys, meaningSucceededKeys);
-      setLessonOutcome(outcome);
-      await qc.invalidateQueries({ queryKey: ['path'] });
-    } else {
-      const answers = finalResults
-        .filter((r) => r.srsKey)
-        .map((r) => ({
-          srsKey: r.srsKey!,
-          correct: r.ok,
-          isToneOnly: r.type === 'tone',
-        }));
-      const extraConfused = Array.from(
+    try {
+      // Only meaning/recognition/sentence misses flag weak words — never tone-mark quizzes!
+      const meaningResults = finalResults.filter((r) => r.type !== 'tone');
+      const meaningMissedKeys = Array.from(
         new Set(
           meaningResults
-            .filter((r) => !r.ok && r.confusedKey)
-            .map((r) => r.confusedKey!),
+            .filter((r) => !r.ok)
+            .flatMap((r) => [r.srsKey, r.confusedKey])
+            .filter((k): k is string => Boolean(k)),
         ),
       );
-      const outcome = await api.completeReview(answers, extraConfused, course);
-      setReviewOutcome(outcome);
-      await qc.invalidateQueries({ queryKey: ['path'] });
+      const meaningSucceededKeys = Array.from(
+        new Set(
+          meaningResults
+            .filter((r) => r.ok && r.srsKey)
+            .map((r) => r.srsKey!),
+        ),
+      );
+
+      if (mode === 'lesson' && lessonId) {
+        const testResults = finalResults.filter((r) => r.phase === 'test');
+        const score = testResults.length ? testResults.filter((r) => r.ok).length / testResults.length : 1;
+        const outcome = await api.completeLesson(lessonId, score, meaningMissedKeys, meaningSucceededKeys);
+        setLessonOutcome(outcome);
+        await qc.invalidateQueries({ queryKey: ['path'] });
+      } else {
+        const answers = finalResults
+          .filter((r) => r.srsKey)
+          .map((r) => ({
+            srsKey: r.srsKey!,
+            correct: r.ok,
+            isToneOnly: r.type === 'tone',
+          }));
+        const extraConfused = Array.from(
+          new Set(
+            meaningResults
+              .filter((r) => !r.ok && r.confusedKey)
+              .map((r) => r.confusedKey!),
+          ),
+        );
+        const outcome = await api.completeReview(answers, extraConfused, course);
+        setReviewOutcome(outcome);
+        await qc.invalidateQueries({ queryKey: ['path'] });
+      }
+    } catch (err) {
+      setFinishError(err instanceof Error ? err.message : 'Could not save your progress. Please try again.');
+    } finally {
+      setFinishing(false);
     }
   }
 
@@ -561,6 +572,23 @@ export function SessionPage({ mode }: { mode: 'lesson' | 'review' }) {
           </span>
         )}
       </div>
+
+      {finishError && (
+        <div
+          style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+          className="mx-4 mt-2 rounded-[10px] border px-3.5 py-2.5 flex items-center justify-between gap-3 text-sm"
+        >
+          <span className="text-accent font-medium">{finishError}</span>
+          <button
+            type="button"
+            disabled={finishing}
+            onClick={() => void finish(resultsRef.current)}
+            className="btn-primary px-3.5 py-1.5 text-xs flex-none cursor-pointer"
+          >
+            {finishing ? 'Saving…' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       <StepRenderer
         key={step._uid}

@@ -26,8 +26,25 @@ export function App() {
         throw e;
       }
     },
-    retry: false,
+    retry: (failureCount, err) => {
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) return false;
+      return failureCount < 2;
+    },
   });
+
+  // When returning to a backgrounded PWA tab after >1 min, silently re-verify auth status
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else if (document.visibilityState === 'visible' && hiddenAt > 0 && Date.now() - hiddenAt > 60_000) {
+        void qc.invalidateQueries({ queryKey: ['me'] });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [qc]);
 
   // Automatically sync device timezone when traveling so midnight resets & reminders stay local
   useEffect(() => {

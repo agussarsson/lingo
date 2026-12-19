@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../../api/client';
+import { api, ApiError, consumeSessionExpiredNotice } from '../../api/client';
 
 export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -9,6 +9,7 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
+  const [sessionExpired] = useState(consumeSessionExpiredNotice);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -50,6 +51,15 @@ export function AuthPage() {
 
       <form onSubmit={onSubmit} className="card-surface p-6 space-y-4">
         <h2 className="text-xl font-bold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+
+        {sessionExpired && !error && (
+          <div
+            style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+            className="rounded-[10px] border px-3.5 py-2.5 text-sm font-medium text-accent"
+          >
+            Your session expired — please sign in again.
+          </div>
+        )}
 
         <div>
           <label htmlFor="username" className="block font-semibold text-sm mb-1.5">Username</label>

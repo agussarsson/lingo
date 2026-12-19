@@ -72,7 +72,7 @@ const BLOCK_ICONS: Record<string, LucideIcon> = {
 export function HomePage() {
   const navigate = useNavigate();
   const [course, setCourse] = useState<CourseId>(getActiveCourse);
-  const { data: path, isLoading, error } = useQuery({
+  const { data: path, isLoading, error, refetch } = useQuery({
     queryKey: ['path', course],
     queryFn: () => api.path(course),
   });
@@ -83,7 +83,16 @@ export function HomePage() {
   }
 
   if (isLoading) return <div className="text-center py-24 text-muted">Loading your path…</div>;
-  if (error || !path) return <div className="text-center py-24 text-accent">Could not load path.</div>;
+  if (error || !path) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <p className="text-accent font-semibold">Could not load your path.</p>
+        <button type="button" onClick={() => void refetch()} className="btn-primary px-5 py-2.5 text-sm cursor-pointer">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const goalReached = path.lessonsToday >= path.dailyGoal;
   const allLessons = path.blocks.flatMap((b) => b.lessons);

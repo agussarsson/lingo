@@ -4,6 +4,7 @@ using Lingo.Infrastructure.Notifications;
 using Lingo.Infrastructure.Persistence;
 using Lingo.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,10 @@ public static class DependencyInjection
         })
         .AddEntityFrameworkStores<LingoDbContext>()
         .AddSignInManager();
+
+        services.AddDataProtection()
+            .SetApplicationName("Lingo")
+            .PersistKeysToDbContext<LingoDbContext>();
 
         services.Configure<SecurityStampValidatorOptions>(opt =>
         {
