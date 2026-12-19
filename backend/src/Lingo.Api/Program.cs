@@ -187,7 +187,7 @@ app.UseExceptionHandler(errApp =>
         {
             var status = dex.Code switch
             {
-                "lesson_not_found" => StatusCodes.Status404NotFound,
+                "lesson_not_found" or "concept_not_found" => StatusCodes.Status404NotFound,
                 "lesson_locked" or "review_required" or "profile_required" => StatusCodes.Status409Conflict,
                 _ => StatusCodes.Status400BadRequest,
             };
@@ -524,6 +524,37 @@ api.MapPost("/progress/reset", async (ClaimsPrincipal principal, LearningAppServ
     await learning.ResetProgressAsync(GetUserId(principal), ct);
     return Results.Ok(new { ok = true });
 }).RequireAuthorization();
+
+// ---------------- Daily Knowledge Portal ----------------
+api.MapGet("/daily", async (
+    int? wordOffset,
+    int? factOffset,
+    int? conceptIndex,
+    ClaimsPrincipal principal,
+    DailyKnowledgeService daily,
+    CancellationToken ct) =>
+    Results.Ok(await daily.GetDailyAsync(
+        GetUserId(principal),
+        wordOffset ?? 0,
+        factOffset ?? 0,
+        conceptIndex,
+        ct)))
+    .RequireAuthorization();
+
+api.MapPost("/daily/concepts/state", async (
+    UpdateConceptStateRequest req,
+    int? wordOffset,
+    int? factOffset,
+    ClaimsPrincipal principal,
+    DailyKnowledgeService daily,
+    CancellationToken ct) =>
+    Results.Ok(await daily.UpdateConceptStateAsync(
+        GetUserId(principal),
+        req,
+        wordOffset ?? 0,
+        factOffset ?? 0,
+        ct)))
+    .RequireAuthorization();
 
 // ---------------- Web Push Notifications & Daily Reminders ----------------
 var pushGroup = api.MapGroup("/push").RequireAuthorization();

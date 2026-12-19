@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddSingleton<IPushNotificationService, WebPushNotificationService>();
         services.AddScoped<ILearnerRepository, LearnerRepository>();
         services.AddScoped<LearningAppService>();
+        services.AddScoped<DailyKnowledgeService>();
         services.AddSingleton<IClock, SystemClock>();
 
         return services;

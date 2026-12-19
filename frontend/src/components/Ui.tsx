@@ -41,7 +41,17 @@ export function PersonalBadge() {
   );
 }
 
-export function TopBar({ back, title, right }: { back?: string; title?: string; right?: ReactNode }) {
+export function TopBar({
+  back,
+  title,
+  left,
+  right,
+}: {
+  back?: string;
+  title?: string;
+  left?: ReactNode;
+  right?: ReactNode;
+}) {
   return (
     <header className="flex items-center justify-between gap-2 pb-4 pt-1">
       {back ? (
@@ -52,11 +62,40 @@ export function TopBar({ back, title, right }: { back?: string; title?: string; 
         >
           <ArrowLeft size={20} strokeWidth={2} />
         </Link>
+      ) : left ? (
+        left
       ) : (
         <span className="font-extrabold text-accent text-lg tracking-tight">Lingo</span>
       )}
       {title ? <h1 className="text-lg font-bold m-0">{title}</h1> : <span />}
       {right ?? <span className="w-10" />}
     </header>
+  );
+}
+
+export function PortalSwitch({ active }: { active: 'languages' | 'daily' }) {
+  return (
+    <nav
+      aria-label="Portal section"
+      className="inline-flex items-center rounded-[10px] p-1 bg-subtle border"
+      style={{ borderColor: 'var(--border)' }}
+    >
+      <Link
+        to="/"
+        className={`px-3 py-1 rounded-[7px] text-xs font-bold transition ${
+          active === 'languages' ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
+        }`}
+      >
+        Languages
+      </Link>
+      <Link
+        to="/daily"
+        className={`px-3 py-1 rounded-[7px] text-xs font-bold transition ${
+          active === 'daily' ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
+        }`}
+      >
+        Daily
+      </Link>
+    </nav>
   );
 }

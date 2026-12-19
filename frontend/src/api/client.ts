@@ -3,6 +3,7 @@ import type {
   CompleteLessonResponse,
   CompleteReviewResponse,
   CourseId,
+  DailyKnowledgeResponse,
   LearnedWordDto,
   MeResponse,
   PathResponse,
@@ -122,4 +123,23 @@ export const api = {
     request<{ ok: boolean }>('DELETE', `/api/sessions/${encodeURIComponent(lessonId)}`),
 
   resetProgress: () => request<{ ok: boolean }>('POST', '/api/progress/reset'),
+
+  dailyKnowledge: (params?: { wordOffset?: number; factOffset?: number; conceptIndex?: number | null }) => {
+    const qs = new URLSearchParams();
+    if (params?.wordOffset) qs.set('wordOffset', String(params.wordOffset));
+    if (params?.factOffset) qs.set('factOffset', String(params.factOffset));
+    if (params?.conceptIndex != null) qs.set('conceptIndex', String(params.conceptIndex));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<DailyKnowledgeResponse>('GET', `/api/daily${suffix}`);
+  },
+  updateConceptState: (
+    payload: { conceptId?: string; markRead?: boolean; setCurrentIndex?: number },
+    params?: { wordOffset?: number; factOffset?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.wordOffset) qs.set('wordOffset', String(params.wordOffset));
+    if (params?.factOffset) qs.set('factOffset', String(params.factOffset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<DailyKnowledgeResponse>('POST', `/api/daily/concepts/state${suffix}`, payload);
+  },
 };

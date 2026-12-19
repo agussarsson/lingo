@@ -36,7 +36,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { TopBar } from '../../components/Ui';
+import { PortalSwitch, TopBar } from '../../components/Ui';
 import { getActiveCourse, setActiveCourse } from '../../lib/course';
 import type { CourseId } from '../../types';
 
@@ -92,6 +92,7 @@ export function HomePage() {
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 animate-enter-up">
       <TopBar
+        left={<PortalSwitch active="languages" />}
         right={
           <div className="flex items-center gap-1.5">
             <span

@@ -1,5 +1,6 @@
 using Lingo.Domain.Common;
 using Lingo.Domain.Curriculum;
+using Lingo.Domain.Knowledge;
 using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
 
@@ -457,5 +458,51 @@ public sealed class DomainTests
         progress.CompleteDailyReview(frReview.Select(s => (s.SrsKey!, true, false)).ToList(), tomorrow, CourseIds.French);
         Assert.False(progress.IsReviewRequired(tomorrow, CourseIds.French));
         Assert.Equal(2, progress.CurrentStreak(tomorrow));
+    }
+
+    [Fact]
+    public void DailyKnowledgeCatalogs_AreWellFormedAndSequenced()
+    {
+        // Swedish words: unique IDs, non-empty content
+        Assert.True(SwedishWordsCatalog.All.Count >= 40);
+        Assert.Equal(SwedishWordsCatalog.All.Count, SwedishWordsCatalog.All.Select(w => w.Id).Distinct().Count());
+        Assert.All(SwedishWordsCatalog.All, w =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(w.Word));
+            Assert.False(string.IsNullOrWhiteSpace(w.Meaning));
+            Assert.False(string.IsNullOrWhiteSpace(w.Example));
+        });
+
+        // General facts: unique IDs, non-empty content
+        Assert.True(GeneralFactsCatalog.All.Count >= 35);
+        Assert.Equal(GeneralFactsCatalog.All.Count, GeneralFactsCatalog.All.Select(f => f.Id).Distinct().Count());
+        Assert.All(GeneralFactsCatalog.All, f =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(f.Title));
+            Assert.False(string.IsNullOrWhiteSpace(f.Body));
+            Assert.False(string.IsNullOrWhiteSpace(f.Takeaway));
+        });
+
+        // ML & Statistics notes: sequential order 1..N, every BuildsOn reference points to an EARLIER concept!
+        Assert.Equal(35, MlConceptsCatalog.All.Count);
+        for (var i = 0; i < MlConceptsCatalog.All.Count; i++)
+        {
+            var c = MlConceptsCatalog.All[i];
+            Assert.Equal(i + 1, c.Order);
+            Assert.False(string.IsNullOrWhiteSpace(c.Intuition));
+            Assert.False(string.IsNullOrWhiteSpace(c.MathModel));
+            foreach (var dep in c.BuildsOnIds)
+            {
+                var depIdx = MlConceptsCatalog.FindIndex(dep);
+                Assert.True(depIdx >= 0 && depIdx < i, $"Concept '{c.Id}' references '{dep}' which does not precede it.");
+            }
+        }
+
+        // Reading progress bookmark advances cleanly on MarkRead
+        var reading = KnowledgeReadingProgress.Create(Guid.NewGuid());
+        Assert.Equal(0, reading.CurrentConceptIndex);
+        reading.ToggleRead(MlConceptsCatalog.All[0].Id, true, MlConceptsCatalog.All.Count);
+        Assert.Equal(1, reading.CurrentConceptIndex);
+        Assert.Contains(MlConceptsCatalog.All[0].Id, reading.ParsedReadIds());
     }
 }
