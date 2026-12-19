@@ -136,14 +136,23 @@ export function DailyHubPage() {
 
 export function DailyWordPage() {
   const [wordOffset, setWordOffset] = useState(0);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['daily', wordOffset, 0, null],
     queryFn: () => api.dailyKnowledge({ wordOffset }),
     placeholderData: (prev) => prev,
   });
 
   if (isLoading && !data) return <div className="text-center py-24 text-muted">Laddar dagens ord…</div>;
-  if (error || !data) return <div className="text-center py-24 text-accent">Could not load word of the day.</div>;
+  if (error || !data) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <p className="text-accent font-semibold">Could not load word of the day.</p>
+        <button type="button" onClick={() => void refetch()} className="btn-primary px-5 py-2.5 text-sm cursor-pointer">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const word = data.wordOfTheDay;
 
@@ -210,14 +219,23 @@ export function DailyWordPage() {
 
 export function DailyFactPage() {
   const [factOffset, setFactOffset] = useState(0);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['daily', 0, factOffset, null],
     queryFn: () => api.dailyKnowledge({ factOffset }),
     placeholderData: (prev) => prev,
   });
 
   if (isLoading && !data) return <div className="text-center py-24 text-muted">Laddar allmänbildning…</div>;
-  if (error || !data) return <div className="text-center py-24 text-accent">Could not load daily fact.</div>;
+  if (error || !data) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <p className="text-accent font-semibold">Could not load daily fact.</p>
+        <button type="button" onClick={() => void refetch()} className="btn-primary px-5 py-2.5 text-sm cursor-pointer">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const fact = data.factOfTheDay;
 
@@ -281,7 +299,7 @@ export function DailyMlPage() {
   const [conceptIndex, setConceptIndex] = useState<number | null>(null);
   const [showIndex, setShowIndex] = useState(false);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['daily', 0, 0, conceptIndex],
     queryFn: () => api.dailyKnowledge({ conceptIndex }),
     placeholderData: (prev) => prev,
@@ -314,7 +332,16 @@ export function DailyMlPage() {
   }, [data]);
 
   if (isLoading && !data) return <div className="text-center py-24 text-muted">Loading note…</div>;
-  if (error || !data) return <div className="text-center py-24 text-accent">Could not load AI &amp; Statistics note.</div>;
+  if (error || !data) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
+        <p className="text-accent font-semibold">Could not load AI &amp; Statistics note.</p>
+        <button type="button" onClick={() => void refetch()} className="btn-primary px-5 py-2.5 text-sm cursor-pointer">
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const concept = data.activeConcept;
   const activeIdx = concept.index;

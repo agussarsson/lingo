@@ -24,6 +24,23 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION_EXPIRED_KEY = 'lingo.sessionExpired';
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
+export function consumeSessionExpiredNotice(): boolean {
+  try {
+    const had = sessionStorage.getItem(SESSION_EXPIRED_KEY) === '1';
+    if (had) sessionStorage.removeItem(SESSION_EXPIRED_KEY);
+    return had;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -42,6 +59,16 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
 
   if (!res.ok) {
+    if (res.status === 401 && !url.startsWith('/api/auth/')) {
+      try {
+        sessionStorage.setItem(SESSION_EXPIRED_KEY, '1');
+      } catch {
+        // Ignore private browsing storage limits
+      }
+      onUnauthorized?.();
+      throw new ApiError(401, 'Your session expired. Please sign in again.');
+    }
+
     let msg = (data?.detail as string) || (data?.title as string) || `Request failed (${res.status})`;
     if (data?.errors && typeof data.errors === 'object') {
       const first = Object.values(data.errors as Record<string, string[]>).flat()[0];

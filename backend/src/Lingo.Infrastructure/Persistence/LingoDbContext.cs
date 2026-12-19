@@ -3,6 +3,7 @@ using Lingo.Domain.Learner;
 using Lingo.Domain.Learning;
 using Lingo.Domain.Notifications;
 using Lingo.Domain.Security;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lingo.Infrastructure.Persistence;
 
 public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<LearnerProfile> LearnerProfiles => Set<LearnerProfile>();
     public DbSet<LearnerProgress> LearnerProgresses => Set<LearnerProgress>();
@@ -20,6 +21,7 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
     public DbSet<SecurityEvent> SecurityEvents => Set<SecurityEvent>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<KnowledgeReadingProgress> KnowledgeReadingProgresses => Set<KnowledgeReadingProgress>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -131,6 +133,11 @@ public sealed class LingoDbContext(DbContextOptions<LingoDbContext> options)
                 .WithOne()
                 .HasForeignKey<KnowledgeReadingProgress>(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DataProtectionKey>(e =>
+        {
+            e.ToTable("data_protection_keys");
         });
     }
 }
