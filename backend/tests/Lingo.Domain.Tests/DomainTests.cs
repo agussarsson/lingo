@@ -484,7 +484,7 @@ public sealed class DomainTests
         });
 
         // ML & Statistics notes: sequential order 1..N, every BuildsOn reference points to an EARLIER concept!
-        Assert.Equal(35, MlConceptsCatalog.All.Count);
+        Assert.Equal(60, MlConceptsCatalog.All.Count);
         for (var i = 0; i < MlConceptsCatalog.All.Count; i++)
         {
             var c = MlConceptsCatalog.All[i];
