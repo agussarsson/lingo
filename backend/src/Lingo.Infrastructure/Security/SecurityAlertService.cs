@@ -78,7 +78,9 @@ public sealed class SecurityAlertService(
 
     public async Task RecordInvalidInviteAsync(string ip, string username, string? userAgent, CancellationToken ct = default)
     {
-        await PersistAsync("invalid_invite", ip, username, userAgent, $"Invalid invite code used while registering '{username}'.", ct);
+        var safeUser = Sanitize(username, 64);
+        var safeUa = Sanitize(userAgent, 256);
+        await PersistAsync("invalid_invite", ip, safeUser, safeUa, $"Invalid invite code used while registering '{safeUser}'.", ct);
 
         var since = DateTimeOffset.UtcNow - ThreatWindow;
         var recent = await db.SecurityEvents.CountAsync(
@@ -89,20 +91,48 @@ public sealed class SecurityAlertService(
             await SendAlertIfNotCoolingDownAsync(
                 $"invite:{ip}",
                 $"[Lingo Security] 🛡️ Repeated invalid invite codes from {ip}",
-                $"IP {ip} tried {recent} invalid invite codes in the last 10 minutes.\n\nLast username tried: {username}\nUser-Agent: {userAgent ?? "unknown"}\nTime (UTC): {DateTimeOffset.UtcNow:u}",
+                $"IP {ip} tried {recent} invalid invite codes in the last 10 minutes.\n\nLast username tried: {safeUser}\nUser-Agent: {safeUa}\nTime (UTC): {DateTimeOffset.UtcNow:u}",
+                ct);
+        }
+    }
+
+    public async Task RecordInvalidCronSecretAsync(string ip, string? userAgent, CancellationToken ct = default)
+    {
+        var safeUa = Sanitize(userAgent, 256);
+        await PersistAsync("invalid_cron", ip, null, safeUa, "Unauthorized attempt to trigger /api/jobs/send-reminders.", ct);
+
+        var since = DateTimeOffset.UtcNow - ThreatWindow;
+        var recent = await db.SecurityEvents.CountAsync(
+            e => e.EventType == "invalid_cron" && e.IpAddress == ip && e.OccurredAt >= since, ct);
+
+        if (recent >= 3)
+        {
+            await SendAlertIfNotCoolingDownAsync(
+                $"cron:{ip}",
+                $"[Lingo Security] 🚨 Repeated unauthorized cron probes from {ip}",
+                $"IP {ip} made {recent} unauthorized requests to /api/jobs/send-reminders in the last 10 minutes.\n\nUser-Agent: {safeUa}\nTime (UTC): {DateTimeOffset.UtcNow:u}",
                 ct);
         }
     }
 
     public async Task RecordNewAccountAsync(string ip, string username, string? userAgent, CancellationToken ct = default)
     {
-        await PersistAsync("account_created", ip, username, userAgent, $"New account '{username}' registered.", ct);
+        var safeUser = Sanitize(username, 64);
+        var safeUa = Sanitize(userAgent, 256);
+        await PersistAsync("account_created", ip, safeUser, safeUa, $"New account '{safeUser}' registered.", ct);
 
         await SendAlertIfNotCoolingDownAsync(
-            $"signup:{username.ToLowerInvariant()}",
-            $"[Lingo] 👤 New account registered: {username}",
-            $"A new account was created on your Lingo instance.\n\nUsername: {username}\nIP: {ip}\nUser-Agent: {userAgent ?? "unknown"}\nTime (UTC): {DateTimeOffset.UtcNow:u}",
+            $"signup:{safeUser.ToLowerInvariant()}",
+            $"[Lingo] 👤 New account registered: {safeUser}",
+            $"A new account was created on your Lingo instance.\n\nUsername: {safeUser}\nIP: {ip}\nUser-Agent: {safeUa}\nTime (UTC): {DateTimeOffset.UtcNow:u}",
             ct);
+    }
+
+    private static string Sanitize(string? value, int maxLen)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "unknown";
+        var cleaned = new string(value.Trim().Where(ch => !char.IsControl(ch)).ToArray());
+        return cleaned.Length > maxLen ? cleaned[..maxLen] : cleaned;
     }
 
     private async Task PersistAsync(string eventType, string ip, string? username, string? userAgent, string details, CancellationToken ct)

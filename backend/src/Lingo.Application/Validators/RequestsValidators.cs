@@ -58,6 +58,18 @@ public sealed class CompleteLessonRequestValidator : AbstractValidator<CompleteL
     public CompleteLessonRequestValidator()
     {
         RuleFor(x => x.Score).InclusiveBetween(0.0, 1.0);
+        RuleFor(x => x.MeaningMissedKeys)
+            .Must(list => list is null || list.Count <= 100)
+            .WithMessage("Too many missed word keys.");
+        RuleForEach(x => x.MeaningMissedKeys)
+            .MaximumLength(64)
+            .When(x => x.MeaningMissedKeys is not null);
+        RuleFor(x => x.MeaningSucceededKeys)
+            .Must(list => list is null || list.Count <= 100)
+            .WithMessage("Too many succeeded word keys.");
+        RuleForEach(x => x.MeaningSucceededKeys)
+            .MaximumLength(64)
+            .When(x => x.MeaningSucceededKeys is not null);
     }
 }
 
@@ -65,7 +77,33 @@ public sealed class CompleteReviewRequestValidator : AbstractValidator<CompleteR
 {
     public CompleteReviewRequestValidator()
     {
-        RuleFor(x => x.Answers).NotNull();
+        RuleFor(x => x.Answers)
+            .NotNull()
+            .Must(a => a.Count <= 50)
+            .WithMessage("Too many review answers in a single submission.");
+        RuleForEach(x => x.Answers).ChildRules(a =>
+        {
+            a.RuleFor(r => r.SrsKey).NotEmpty().MaximumLength(64);
+        });
+        RuleFor(x => x.ExtraMeaningMissedKeys)
+            .Must(list => list is null || list.Count <= 50)
+            .WithMessage("Too many missed word keys.");
+        RuleForEach(x => x.ExtraMeaningMissedKeys)
+            .MaximumLength(64)
+            .When(x => x.ExtraMeaningMissedKeys is not null);
+    }
+}
+
+public sealed class UpdateConceptStateRequestValidator : AbstractValidator<UpdateConceptStateRequest>
+{
+    public UpdateConceptStateRequestValidator()
+    {
+        RuleFor(x => x.ConceptId)
+            .MaximumLength(64)
+            .When(x => !string.IsNullOrEmpty(x.ConceptId));
+        RuleFor(x => x.SetCurrentIndex)
+            .InclusiveBetween(0, 500)
+            .When(x => x.SetCurrentIndex.HasValue);
     }
 }
 

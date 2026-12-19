@@ -204,7 +204,11 @@ public sealed class LearnerProgress
         IEnumerable<string> succeededKeys,
         DateOnly today)
     {
-        var missedSet = missedKeys.Where(k => !string.IsNullOrWhiteSpace(k)).ToHashSet();
+        var missedSet = missedKeys
+            .Where(CourseIds.IsValidSrsKey)
+            .Distinct(StringComparer.Ordinal)
+            .Take(100)
+            .ToHashSet(StringComparer.Ordinal);
         foreach (var key in missedSet)
         {
             var item = _reviewItems.FirstOrDefault(r => r.ItemKey == key);
@@ -216,7 +220,10 @@ public sealed class LearnerProgress
             item.RecordMeaningMiss(today);
         }
 
-        foreach (var key in succeededKeys.Where(k => !string.IsNullOrWhiteSpace(k) && !missedSet.Contains(k)).Distinct())
+        foreach (var key in succeededKeys
+            .Where(k => CourseIds.IsValidSrsKey(k) && !missedSet.Contains(k))
+            .Distinct(StringComparer.Ordinal)
+            .Take(100))
         {
             var item = _reviewItems.FirstOrDefault(r => r.ItemKey == key);
             item?.RecordMeaningSuccess(today);
@@ -301,7 +308,13 @@ public sealed class LearnerProgress
         DateOnly today,
         string course = CourseIds.Mandarin)
     {
-        foreach (var (key, correct, isToneOnly) in answers)
+        var validAnswers = answers
+            .Where(a => CourseIds.IsValidSrsKey(a.SrsKey))
+            .DistinctBy(a => a.SrsKey, StringComparer.Ordinal)
+            .Take(50)
+            .ToList();
+
+        foreach (var (key, correct, isToneOnly) in validAnswers)
         {
             var item = _reviewItems.FirstOrDefault(r => r.ItemKey == key);
             if (item is null)
@@ -317,11 +330,11 @@ public sealed class LearnerProgress
         else
             LastReviewDate = today;
         BumpStreak(today);
-        var correctCount = answers.Count(a => a.Correct);
+        var correctCount = validAnswers.Count(a => a.Correct);
         var xp = correctCount * 2;
         Xp += xp;
 
-        return new ReviewAttemptOutcome(correctCount, answers.Count, xp);
+        return new ReviewAttemptOutcome(correctCount, validAnswers.Count, xp);
     }
 
     public void Reset()

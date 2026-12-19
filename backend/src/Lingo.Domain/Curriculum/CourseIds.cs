@@ -57,4 +57,27 @@ public static class CourseIds
             return srsKey[2..];
         return null;
     }
+
+    public static bool IsValidSrsKey(string? srsKey)
+    {
+        if (string.IsNullOrWhiteSpace(srsKey) || srsKey.Length > 64)
+            return false;
+
+        var prefixLen = srsKey.StartsWith("fr:w:", StringComparison.Ordinal) || srsKey.StartsWith("fr:s:", StringComparison.Ordinal)
+            ? 5
+            : srsKey.StartsWith("w:", StringComparison.Ordinal) || srsKey.StartsWith("s:", StringComparison.Ordinal)
+                ? 2
+                : 0;
+
+        if (prefixLen == 0 || srsKey.Length <= prefixLen)
+            return false;
+
+        for (var i = prefixLen; i < srsKey.Length; i++)
+        {
+            var ch = srsKey[i];
+            if (!(char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or ':'))
+                return false;
+        }
+        return true;
+    }
 }

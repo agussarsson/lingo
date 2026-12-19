@@ -19,6 +19,12 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.AddServerHeader = false;
+    k.Limits.MaxRequestBodySize = 512 * 1024; // 512 KB cap against oversized JSON DoS payloads
+});
+
 builder.Services.AddLingoInfrastructure(builder.Configuration, isProduction: builder.Environment.IsProduction());
 builder.Services.AddValidatorsFromAssemblyContaining<AuthRequestValidator>();
 builder.Services.AddProblemDetails();
@@ -543,18 +549,24 @@ api.MapGet("/daily", async (
 
 api.MapPost("/daily/concepts/state", async (
     UpdateConceptStateRequest req,
+    IValidator<UpdateConceptStateRequest> validator,
     int? wordOffset,
     int? factOffset,
     ClaimsPrincipal principal,
     DailyKnowledgeService daily,
     CancellationToken ct) =>
-    Results.Ok(await daily.UpdateConceptStateAsync(
+{
+    var validation = await validator.ValidateAsync(req, ct);
+    if (!validation.IsValid)
+        return Results.ValidationProblem(validation.ToDictionary());
+
+    return Results.Ok(await daily.UpdateConceptStateAsync(
         GetUserId(principal),
         req,
         wordOffset ?? 0,
         factOffset ?? 0,
-        ct)))
-    .RequireAuthorization();
+        ct));
+}).RequireAuthorization();
 
 // ---------------- Web Push Notifications & Daily Reminders ----------------
 var pushGroup = api.MapGroup("/push").RequireAuthorization();
@@ -579,9 +591,18 @@ pushGroup.MapPost("/subscribe", async (
     LingoDbContext db,
     CancellationToken ct) =>
 {
+    var cleanEndpoint = req.Endpoint?.Trim() ?? string.Empty;
+    if (!PushSubscription.IsAllowedEndpoint(cleanEndpoint))
+        return Results.BadRequest(new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "invalid_push_endpoint",
+            Detail = "Push endpoint must be a valid HTTPS Web Push provider URL.",
+        });
+
     var userId = GetUserId(principal);
     var existing = await db.PushSubscriptions
-        .FirstOrDefaultAsync(s => s.UserId == userId && s.Endpoint == req.Endpoint.Trim(), ct);
+        .FirstOrDefaultAsync(s => s.UserId == userId && s.Endpoint == cleanEndpoint, ct);
 
     if (existing is null)
     {
@@ -594,12 +615,12 @@ pushGroup.MapPost("/subscribe", async (
                 Detail = "Maximum of 5 push notification devices reached. Turn off notifications first to reset.",
             });
         var defaultHours = req.ReminderHours ?? (userSubs.Count > 0 ? userSubs[0].ParsedReminderHours() : PushSubscription.DefaultReminderHours);
-        var sub = PushSubscription.Create(userId, req.Endpoint, req.P256dh, req.Auth, defaultHours);
+        var sub = PushSubscription.Create(userId, cleanEndpoint, req.P256dh, req.Auth, defaultHours);
         db.PushSubscriptions.Add(sub);
     }
     else
     {
-        existing.UpdateKeys(req.Endpoint, req.P256dh, req.Auth);
+        existing.UpdateKeys(cleanEndpoint, req.P256dh, req.Auth);
         if (req.ReminderHours is not null)
             existing.SetReminderHours(req.ReminderHours);
     }
@@ -691,12 +712,16 @@ api.MapPost("/jobs/send-reminders", async (
     ILearnerRepository repo,
     IClock clock,
     IPushNotificationService push,
+    ISecurityAlertService alerts,
     CancellationToken ct) =>
 {
     var expectedSecret = config["Jobs:CronSecret"] ?? Environment.GetEnvironmentVariable("CRON_SECRET");
     var suppliedSecret = http.Request.Headers["X-Cron-Secret"].ToString().Trim();
     if (string.IsNullOrWhiteSpace(expectedSecret) || !FixedTimeEquals(suppliedSecret, expectedSecret.Trim()))
+    {
+        await alerts.RecordInvalidCronSecretAsync(ClientIp(http), http.Request.Headers.UserAgent.ToString(), ct);
         return Results.Unauthorized();
+    }
 
     if (!push.IsConfigured)
         return Results.Ok(new ReminderRunResponse(0, 0, 0));

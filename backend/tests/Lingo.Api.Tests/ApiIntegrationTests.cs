@@ -476,4 +476,49 @@ public sealed class ApiIntegrationTests
         Assert.Equal(25, jumped!.ActiveConcept.Order);
         Assert.NotEmpty(jumped.ActiveConcept.BuildsOn);
     }
+
+    [Fact]
+    public async Task SecurityHardening_BoundsSrsPayloads_PreventsXpInflation_AndAuditsCronProbes()
+    {
+        using var factory = new LingoWebFactory();
+        var client = CreateClientWithCookies(factory);
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync("/api/auth/register", new AuthRequest("secuser", "strongpass123"))).StatusCode);
+        var profile = new ProfileDto(
+            "Arvid", new DateOnly(1995, 4, 12), "male", "sweden", "Stockholm",
+            "programmer", ["reading", "music"], 1);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync("/api/profile", profile)).StatusCode);
+
+        // 1. Oversized review submission (>50 answers) rejected with 400
+        var hugeAnswers = Enumerable.Range(0, 60).Select(i => new ReviewAnswerDto($"w:k{i}", true)).ToList();
+        var hugeReviewRes = await client.PostAsJsonAsync("/api/reviews/daily/complete", new CompleteReviewRequest(hugeAnswers));
+        Assert.Equal(HttpStatusCode.BadRequest, hugeReviewRes.StatusCode);
+
+        // 2. Duplicate & invalid SRS keys are deduplicated/ignored (no XP inflation or bogus DB rows)
+        var spamReviewRes = await client.PostAsJsonAsync("/api/reviews/daily/complete",
+            new CompleteReviewRequest([
+                new("w:ni", true),
+                new("w:ni", true),
+                new("w:ni", true),
+                new("bogus_injected_key", true),
+                new("w:bad key with spaces!", true),
+            ]));
+        Assert.Equal(HttpStatusCode.OK, spamReviewRes.StatusCode);
+        var outcome = await spamReviewRes.Content.ReadFromJsonAsync<CompleteReviewResponse>();
+        Assert.Equal(1, outcome!.TotalCount);
+        Assert.Equal(2, outcome.XpEarned);
+
+        // 3. Empty/null push subscription returns 400 cleanly (never 500)
+        var emptyPush = await client.PostAsJsonAsync("/api/push/subscribe", new { endpoint = (string?)null, p256dh = "", auth = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, emptyPush.StatusCode);
+
+        // 4. Unauthorized cron probe returns 401 and writes invalid_cron audit event
+        var badCron = await client.PostAsync("/api/jobs/send-reminders", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, badCron.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LingoDbContext>();
+        Assert.Contains(db.SecurityEvents.ToList(), e => e.EventType == "invalid_cron");
+    }
 }

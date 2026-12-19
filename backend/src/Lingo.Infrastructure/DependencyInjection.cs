@@ -80,8 +80,24 @@ public static class DependencyInjection
             });
 
         services.AddAuthorization();
-        services.AddHttpClient("Resend");
-        services.AddHttpClient("WebPush");
+        services.AddHttpClient("Resend", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            });
+        services.AddHttpClient("WebPush", client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            });
         services.AddScoped<ISecurityAlertService, SecurityAlertService>();
         services.AddSingleton<IPushNotificationService, WebPushNotificationService>();
         services.AddScoped<ILearnerRepository, LearnerRepository>();

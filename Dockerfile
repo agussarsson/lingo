@@ -26,13 +26,14 @@ WORKDIR /app
 # Full IANA timezone database so user local timezones (e.g. Europe/Stockholm) work cleanly on Alpine
 RUN apk add --no-cache tzdata
 
-# Non-root user for security
+# Non-root user with read-only application binaries & static frontend assets
 RUN adduser -D -H -u 10001 appuser
 COPY --from=backend /app/publish ./
 COPY --from=frontend /src/frontend/dist ./wwwroot
-RUN chown -R appuser:appuser /app
+RUN chmod -R go-w /app
 USER appuser
 
+ENV HOME=/tmp
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV PORT=8080
 EXPOSE 8080
