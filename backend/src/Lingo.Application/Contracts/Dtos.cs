@@ -68,7 +68,9 @@ public sealed record PathResponse(
     string? NextLessonId,
     string? NextLessonTitle,
     string? NextLessonKind,
-    IReadOnlyList<BlockDto> Blocks);
+    IReadOnlyList<BlockDto> Blocks,
+    string CourseId = "zh",
+    string AudioLang = "zh-CN");
 
 public sealed record SessionResponse(
     string Title,
@@ -77,7 +79,9 @@ public sealed record SessionResponse(
     bool IsIntroSummary,
     IReadOnlyList<SessionStep> Steps,
     int Part = 1,
-    int TotalParts = 1);
+    int TotalParts = 1,
+    string CourseId = "zh",
+    string AudioLang = "zh-CN");
 
 public sealed record SaveSessionRequest(
     string Mode,
@@ -128,7 +132,9 @@ public sealed record CheatSheetResponse(
     bool IsCompleted,
     IReadOnlyList<ResolvedItem> Words,
     IReadOnlyList<ResolvedSentence> Sentences,
-    IReadOnlyList<LessonTip> Tips);
+    IReadOnlyList<LessonTip> Tips,
+    string CourseId = "zh",
+    string AudioLang = "zh-CN");
 
 public sealed record LearnedWordDto(
     string Id,
@@ -143,7 +149,10 @@ public sealed record LearnedWordDto(
     int CorrectCount,
     int WrongCount);
 
-public sealed record WordsResponse(IReadOnlyList<LearnedWordDto> Words);
+public sealed record WordsResponse(
+    IReadOnlyList<LearnedWordDto> Words,
+    string CourseId = "zh",
+    string AudioLang = "zh-CN");
 
 public sealed record StatsResponse(
     int LessonsCompleted,
@@ -152,4 +161,5 @@ public sealed record StatsResponse(
     int WordsMastered,
     int WeakWords,
     int CurrentStreak,
-    int Xp);
+    int Xp,
+    string CourseId = "zh");

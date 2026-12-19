@@ -3,15 +3,27 @@ import { useQuery } from '@tanstack/react-query';
 import { BookMarked } from 'lucide-react';
 import { api } from '../../api/client';
 import { PersonalBadge, SpeakerButton, TopBar } from '../../components/Ui';
+import { courseAudioLang, getActiveCourse, setActiveCourse } from '../../lib/course';
+import type { CourseId } from '../../types';
 
 type Filter = 'all' | 'weak' | 'mastered';
 
 export function WordsPage() {
-  const { data, isLoading } = useQuery({ queryKey: ['words'], queryFn: api.words });
+  const [course, setCourse] = useState<CourseId>(getActiveCourse);
+  const { data, isLoading } = useQuery({
+    queryKey: ['words', course],
+    queryFn: () => api.words(course),
+  });
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
   const words = data?.words ?? [];
+  const audioLang = data?.audioLang ?? courseAudioLang(course);
+
+  function switchCourse(next: CourseId) {
+    setActiveCourse(next);
+    setCourse(next);
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -32,14 +44,45 @@ export function WordsPage() {
 
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-4 animate-enter-up">
-      <TopBar back="/" title="My words" />
+      <TopBar
+        back="/"
+        title="My words"
+        right={
+          <div
+            role="tablist"
+            aria-label="Course language"
+            className="inline-flex items-center rounded-[10px] p-1 bg-subtle border"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            {(
+              [
+                ['zh', 'ZH'],
+                ['fr', 'FR'],
+              ] as [CourseId, string][]
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={course === id}
+                type="button"
+                onClick={() => switchCourse(id)}
+                className={`px-2.5 py-1 rounded-[7px] text-xs font-bold transition cursor-pointer ${
+                  course === id ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       <div className="space-y-3">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search pinyin or English…"
+          placeholder={course === 'fr' ? 'Search French or English…' : 'Search pinyin or English…'}
           className="input-field px-3.5 py-2.5"
         />
 
@@ -98,7 +141,7 @@ export function WordsPage() {
                     {w.emoji ? `${w.emoji} ` : ''}{w.english}
                   </div>
                 </div>
-                <SpeakerButton hanzi={w.hanzi} small />
+                <SpeakerButton hanzi={w.hanzi} lang={audioLang} small />
               </div>
 
               {/* Leitner mastery dots (1..6) */}

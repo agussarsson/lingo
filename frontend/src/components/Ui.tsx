@@ -2,8 +2,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Sparkles, Volume2 } from 'lucide-react';
 import { playAudio } from '../lib/speech';
+import type { AudioLang } from '../types';
 
-export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?: boolean }) {
+export function SpeakerButton({
+  hanzi,
+  small = false,
+  lang = 'zh-CN',
+}: {
+  hanzi: string;
+  small?: boolean;
+  lang?: AudioLang;
+}) {
   return (
     <button
       type="button"
@@ -11,7 +20,7 @@ export function SpeakerButton({ hanzi, small = false }: { hanzi: string; small?:
       aria-label="Listen"
       onClick={(e) => {
         e.stopPropagation();
-        playAudio(hanzi);
+        playAudio(hanzi, true, lang);
       }}
       style={{ background: 'var(--select-soft)', borderColor: 'var(--border)', color: 'var(--select)' }}
       className={`inline-grid place-items-center rounded-[10px] border hover:-translate-y-0.5 active:translate-y-0 transition cursor-pointer flex-none ${

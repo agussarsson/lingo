@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Lightbulb, Lock, Volume2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { PersonalBadge, SpeakerButton, TopBar } from '../../components/Ui';
+import { courseAudioLang, courseForLessonId } from '../../lib/course';
 import { getToneNumbers, TONE_LABELS, TONE_STYLES } from '../../lib/pinyin';
 
 export function CheatSheetPage() {
@@ -35,6 +36,9 @@ export function CheatSheetPage() {
       </div>
     );
   }
+
+  const audioLang = data.audioLang ?? courseAudioLang(courseForLessonId(data.lessonId));
+  const isFrench = audioLang === 'fr-FR';
 
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-16 space-y-5 animate-enter-up">
@@ -108,7 +112,7 @@ export function CheatSheetPage() {
           </h3>
           <div className="space-y-2.5">
             {data.words.map((w, idx) => {
-              const tones = getToneNumbers(w.pinyin);
+              const tones = isFrench ? [] : getToneNumbers(w.pinyin);
               return (
                 <div
                   key={w.id}
@@ -125,7 +129,7 @@ export function CheatSheetPage() {
                         {w.emoji ? `${w.emoji} ` : ''}{w.english}
                       </div>
                     </div>
-                    <SpeakerButton hanzi={w.hanzi} small />
+                    <SpeakerButton hanzi={w.hanzi} lang={audioLang} small />
                   </div>
                   {tones.length > 0 && (
                     <div className="flex flex-wrap gap-1">
@@ -163,7 +167,7 @@ export function CheatSheetPage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-bold text-base break-words">{s.text}</span>
-                  <SpeakerButton hanzi={s.hanzi} small />
+                  <SpeakerButton hanzi={s.hanzi} lang={audioLang} small />
                 </div>
                 <div className="text-sm">{s.english}</div>
                 {s.literal && <div className="text-xs text-muted">Word by word: <em>{s.literal}</em></div>}

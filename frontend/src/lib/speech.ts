@@ -1,4 +1,6 @@
-let cachedVoice: SpeechSynthesisVoice | null = null;
+import type { AudioLang } from '../types';
+
+const cachedVoices: Partial<Record<AudioLang, SpeechSynthesisVoice | null>> = {};
 // Keep a strong reference to prevent iOS Safari from garbage-collecting the active utterance.
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let audioCtx: AudioContext | null = null;
@@ -34,36 +36,47 @@ function warmAudioSession() {
   }
 }
 
-function pickVoice(): SpeechSynthesisVoice | null {
+function pickVoice(lang: AudioLang = 'zh-CN'): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
-  cachedVoice =
+  if (lang === 'fr-FR') {
+    cachedVoices['fr-FR'] =
+      voices.find((v) => /^fr[-_]FR/i.test(v.lang)) ||
+      voices.find((v) => /^fr/i.test(v.lang)) ||
+      null;
+    return cachedVoices['fr-FR'] ?? null;
+  }
+  cachedVoices['zh-CN'] =
     voices.find((v) => /^zh[-_]CN/i.test(v.lang)) ||
     voices.find((v) => /^zh/i.test(v.lang) && !/HK|yue/i.test(v.lang)) ||
     voices.find((v) => /^zh/i.test(v.lang)) ||
     null;
-  return cachedVoice;
+  return cachedVoices['zh-CN'] ?? null;
 }
 
 export function initSpeech() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  pickVoice();
-  window.speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+  const refresh = () => {
+    pickVoice('zh-CN');
+    pickVoice('fr-FR');
+  };
+  refresh();
+  window.speechSynthesis.addEventListener?.('voiceschanged', refresh);
 }
 
 /**
- * Plays Mandarin TTS for the given hanzi string.
+ * Plays TTS for the given target-language text (`zh-CN` Mandarin or `fr-FR` French).
  * Pass `fromUserGesture = false` for automatic card-load playback so iOS Safari
  * (which blocks non-gesture speech and can wedge its queue) skips auto-play safely.
  */
-export function playAudio(hanziText: string, fromUserGesture = true) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !hanziText) return;
+export function playAudio(text: string, fromUserGesture = true, lang: AudioLang = 'zh-CN') {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
   const ios = isIOS();
   if (!fromUserGesture && ios) return;
 
   const synth = window.speechSynthesis;
-  if (!cachedVoice) pickVoice();
+  const voice = cachedVoices[lang] ?? pickVoice(lang);
 
   if (fromUserGesture && ios) {
     warmAudioSession();
@@ -78,14 +91,19 @@ export function playAudio(hanziText: string, fromUserGesture = true) {
     synth.cancel();
   }
 
-  // On iOS, short 1–4 char words can lose their leading consonant while the audio hardware ramps up;
-  // a leading Chinese comma adds a brief silent lead-in without speaking extra text.
-  const textToSpeak = ios && hanziText.length <= 4 ? `，${hanziText}` : hanziText;
+  // On iOS, short Mandarin words can lose their leading consonant while the audio hardware ramps up;
+  // a leading comma adds a brief silent lead-in without speaking extra text.
+  const textToSpeak =
+    ios && lang === 'zh-CN' && text.length <= 4
+      ? `，${text}`
+      : ios && lang === 'fr-FR' && text.length <= 6
+      ? `, ${text}`
+      : text;
 
   const u = new SpeechSynthesisUtterance(textToSpeak);
-  u.lang = 'zh-CN';
-  if (cachedVoice) u.voice = cachedVoice;
-  u.rate = 0.82;
+  u.lang = lang;
+  if (voice) u.voice = voice;
+  u.rate = lang === 'fr-FR' ? 0.92 : 0.82;
   u.onend = () => {
     if (activeUtterance === u) activeUtterance = null;
   };

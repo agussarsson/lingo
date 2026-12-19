@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,13 +15,16 @@ import {
   Hand,
   Heart,
   HeartPulse,
+  Laptop,
   Layers,
   Lock,
+  MessageSquare,
   Mic,
   Pause,
   Plane,
   Play,
   RefreshCw,
+  Scale,
   Settings,
   ShoppingBag,
   Sparkles,
@@ -28,10 +32,13 @@ import {
   Target,
   Trophy,
   Utensils,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { TopBar } from '../../components/Ui';
+import { getActiveCourse, setActiveCourse } from '../../lib/course';
+import type { CourseId } from '../../types';
 
 const KIND_LABEL: Record<string, string> = {
   words: 'Words',
@@ -52,11 +59,28 @@ const BLOCK_ICONS: Record<string, LucideIcon> = {
   b9: Plane,
   b10: HeartPulse,
   b11: Briefcase,
+  'fr-b1': MessageSquare,
+  'fr-b2': BookOpen,
+  'fr-b3': Compass,
+  'fr-b4': Zap,
+  'fr-b5': Scale,
+  'fr-b6': Laptop,
+  'fr-b7': Utensils,
+  'fr-b8': Flame,
 };
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { data: path, isLoading, error } = useQuery({ queryKey: ['path'], queryFn: api.path });
+  const [course, setCourse] = useState<CourseId>(getActiveCourse);
+  const { data: path, isLoading, error } = useQuery({
+    queryKey: ['path', course],
+    queryFn: () => api.path(course),
+  });
+
+  function switchCourse(next: CourseId) {
+    setActiveCourse(next);
+    setCourse(next);
+  }
 
   if (isLoading) return <div className="text-center py-24 text-muted">Loading your path…</div>;
   if (error || !path) return <div className="text-center py-24 text-accent">Could not load path.</div>;
@@ -105,7 +129,40 @@ export function HomePage() {
       />
 
       <div className="mt-1 mb-6">
-        <h1 className="text-2xl font-extrabold tracking-tight">Nǐ hǎo, {path.firstName}!</h1>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {course === 'fr' ? `Salut, ${path.firstName}!` : `Nǐ hǎo, ${path.firstName}!`}
+          </h1>
+          <div
+            role="tablist"
+            aria-label="Course language"
+            className="inline-flex items-center rounded-[10px] p-1 bg-subtle border"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            {(
+              [
+                ['zh', 'Mandarin'],
+                ['fr', 'French'],
+              ] as [CourseId, string][]
+            ).map(([id, label]) => {
+              const active = course === id;
+              return (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => switchCourse(id)}
+                  className={`px-3 py-1 rounded-[7px] text-xs font-bold transition cursor-pointer ${
+                    active ? 'card-surface shadow-xs' : 'text-muted hover:opacity-80'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         {(path.reviewedToday || path.weakWordCount > 0) && (
           <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm text-muted">
             {path.reviewedToday && (
@@ -141,7 +198,7 @@ export function HomePage() {
           </div>
           <button
             type="button"
-            onClick={() => navigate('/review')}
+            onClick={() => navigate(`/review?course=${course}`)}
             className="btn-primary w-full sm:w-auto px-5 py-2.5 text-sm cursor-pointer"
           >
             {path.hasPausedReview ? 'Resume review' : 'Start review'}
@@ -284,7 +341,7 @@ export function HomePage() {
                   const openLesson = () => {
                     if (locked) return;
                     if (current && path.reviewRequired) {
-                      navigate('/review');
+                      navigate(`/review?course=${course}`);
                       return;
                     }
                     navigate(`/lesson/${lesson.id}`);
