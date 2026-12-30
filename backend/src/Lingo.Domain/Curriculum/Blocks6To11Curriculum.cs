@@ -363,7 +363,14 @@ public static class Blocks6To11
                     new("b10-l5-s1", ["yinwei", "wo", "bu", "shufu", ",", "suoyi", "jintian", "bu", "qu", "gongsi", "."], "Because I'm not feeling well, so today I'm not going to the office."),
                     new("b10-l5-s2", ["mingtian", "tianqi", "hen", "hao", ",", "bu", "leng", "ye", "bu", "re", "."], "Tomorrow's weather is very good, neither cold nor hot."),
                     new("b10-l5-s3", ["ni", "de", "zhongwen", "hen", "hao", "!"], "Your Chinese is very good!"),
-                    new("b10-l5-s4", ["xiexie", "ni", "bang", "wo", "!"], "Thank you for helping me!"),
+                    new("b10-l5-s4", ["xiexie", "ni", "bang", "wo", "!"], "Thank you for helping me!", "Thank you (for) helping me!"),
+                ],
+                Tips:
+                [
+                    new(
+                        "Using \"xièxie nǐ\" before an action",
+                        "Standalone \"thank you\" is simply \"xièxie\", but when thanking someone for doing something specific, put \"nǐ\" right before the action.",
+                        "xièxie nǐ bāng wǒ! = Thank you for helping me!"),
                 ],
                 Dialogues:
                 [
@@ -372,7 +379,7 @@ public static class Blocks6To11
                         new("partner", null, new("b10-d2-t1", ["jintian", "xiayu", "le", ",", "ni", "shufu", "ma", "?"], "It's raining today, are you feeling well?")),
                         new("user", "Say you're a bit tired, so you want to rest at home.", new("b10-d2-t2", ["wo", "hen", "lei", ",", "suoyi", "wo", "xiang", "zai", "jia", "xiuxi", "."], "I'm very tired, so I'd like to rest at home.")),
                         new("partner", null, new("b10-d2-t3", ["hao", ",", "ni", "keyi", "he", "yi", "bei", "cha", "."], "OK, you can drink a cup of tea.")),
-                        new("user", "Say thank you, see you on the weekend!", new("b10-d2-t4", ["xiexie", "ni", ",", "zhoumo", "zaijian", "!"], "Thank you, see you on the weekend!")),
+                        new("user", "Say thank you, see you on the weekend!", new("b10-d2-t4", ["xiexie", ",", "zhoumo", "zaijian", "!"], "Thank you, see you on the weekend!")),
                     ]),
                 ]),
         ]);
