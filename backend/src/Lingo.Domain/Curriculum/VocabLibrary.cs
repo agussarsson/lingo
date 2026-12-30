@@ -12,7 +12,7 @@ public static class VocabLibrary
         ["wo"] = new("wǒ", "我", "I / me"),
         ["hao"] = new("hǎo", "好", "good / OK"),
         ["hen"] = new("hěn", "很", "very", "Literally 'very', but Mandarin uses hěn as a natural linker before adjectives (never shì). Unstressed 'wǒ hěn hǎo' simply means 'I'm good'."),
-        ["xiexie"] = new("xièxie", "谢谢", "thank you", "The second \"xie\" is toneless (neutral tone)."),
+        ["xiexie"] = new("xièxie", "谢谢", "thank you", "The second \"xie\" is toneless (neutral tone). Standalone \"xièxie\" is the standard everyday \"thank you\" — add \"nǐ\" (xièxie nǐ) for extra warmth or before an action (like \"thank you for helping me\")."),
         ["zaijian"] = new("zàijiàn", "再见", "goodbye", "Literally \"again see\"."),
         ["ma"] = new("ma", "吗", "(yes/no question word)", "Put ma at the end of a statement to turn it into a yes/no question. Neutral tone, so no tone mark."),
         ["jiao"] = new("jiào", "叫", "to be called"),

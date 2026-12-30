@@ -126,7 +126,14 @@ public static class CurriculumCatalog
                 [
                     new("b1-l2p-s1", ["ni", "hao", "!", "wo", "hen", "hao", "."], "Hello! I'm good."),
                     new("b1-l2p-s2", ["ni", "hao", "ma", "?", "wo", "hen", "hao", "!"], "How are you? I'm good!"),
-                    new("b1-l2p-s3", ["xiexie", "ni", ",", "zaijian", "!"], "Thank you, goodbye!"),
+                    new("b1-l2p-s3", ["xiexie", ",", "wo", "hen", "hao", "!"], "Thank you, I'm good!"),
+                ],
+                Tips:
+                [
+                    new(
+                        "\"xièxie\" vs. \"xièxie nǐ\"",
+                        "In everyday Mandarin, standalone \"xièxie\" is the standard way to say thank you. You can add \"nǐ\" (xièxie nǐ) for extra warmth — or when thanking someone for doing something specific (like \"xièxie nǐ bāng wǒ\" = thank you for helping me). In Lingo, standalone \"thank you / thanks\" always uses \"xièxie\".",
+                        "xièxie! (Thank you!) · xièxie nǐ + action (Thank you for ...ing)"),
                 ],
                 Dialogues:
                 [
